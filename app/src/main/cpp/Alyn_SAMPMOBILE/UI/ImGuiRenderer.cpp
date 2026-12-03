@@ -41,56 +41,14 @@ void ImGuiRenderer::drawText(const ImVec2& pos, const ImColor& color, const char
 	float sz_font = font_size == 0.0f ? pFont->FontSize : font_size;
 
 	if (outline) {
-		ImVec2 outlined = pos;
-		float outlineSize = UISettings::outlineSize();
-
-		// right
-		outlined.x += outlineSize;
-		m_drawList->AddText(pFont, sz_font, outlined, ImColor(0.0f, 0.0f, 0.0f), begin, end);
-		outlined.x -= outlineSize;
-
-		// left
-		outlined.x -= outlineSize;
-		m_drawList->AddText(pFont, sz_font, outlined, ImColor(0.0f, 0.0f, 0.0f), begin, end);
-		outlined.x += outlineSize;
-
-		// bottom
-		outlined.y += outlineSize;
-		m_drawList->AddText(pFont, sz_font, outlined, ImColor(0.0f, 0.0f, 0.0f), begin, end);
-		outlined.y -= outlineSize;
-
-		// top
-		outlined.y -= outlineSize;
-		m_drawList->AddText(pFont, sz_font, outlined, ImColor(0.0f, 0.0f, 0.0f), begin, end);
-		outlined.y += outlineSize;
-
-		// bottom-right
-		outlined.x += outlineSize;
-		outlined.y += outlineSize;
-		//m_drawList->AddText(pFont, sz_font, outlined, ImColor(0.0f, 0.0f, 0.0f), begin, end);
-		outlined.x -= outlineSize;
-		outlined.y -= outlineSize;
-
-		// bottom-left
-		outlined.x -= outlineSize;
-		outlined.y += outlineSize;
-		//m_drawList->AddText(pFont, sz_font, outlined, ImColor(0.0f, 0.0f, 0.0f), begin, end);
-		outlined.x += outlineSize;
-		outlined.y -= outlineSize;
-
-		// top-right
-		outlined.x += outlineSize;
-		outlined.y -= outlineSize;
-		//m_drawList->AddText(pFont, sz_font, outlined, ImColor(0.0f, 0.0f, 0.0f), begin, end);
-		outlined.x -= outlineSize;
-		outlined.y += outlineSize;
-
-		// top-left
-		outlined.x -= outlineSize;
-		outlined.y -= outlineSize;
-		//m_drawList->AddText(pFont, sz_font, outlined, ImColor(0.0f, 0.0f, 0.0f), begin, end);
-		outlined.x += outlineSize;
-		outlined.y += outlineSize;
+		// Cheap drop shadow instead of a full 4-direction outline. Every
+		// AddText() walks the string and generates glyph quads, and this is
+		// called for chat, player tags, 3D labels and bubbles every frame.
+		// The old 5-pass version generated 5x the geometry, which hurts the
+		// CPU-bound low-end devices this port targets.
+		const float outlineSize = UISettings::outlineSize();
+		const ImVec2 shadow(pos.x + outlineSize, pos.y + outlineSize);
+		m_drawList->AddText(pFont, sz_font, shadow, ImColor(0.0f, 0.0f, 0.0f), begin, end);
 	}
 
 	m_drawList->AddText(pFont, sz_font, pos, color, begin, end);

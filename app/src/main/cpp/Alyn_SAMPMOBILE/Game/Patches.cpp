@@ -1,22 +1,39 @@
 #include "Game.h"
 #include "../Client.h"
+#include "../Settings.h"
 #include "VehicleColoursTable.h"
 
 sa::CPlayerInfo* WORLD_PLAYERS = nullptr;
+
+// Encode a 64-bit ARM `MOV Wn, #imm16` instruction (MOVZ, 32-bit).
+static uint32_t encodeMovW(uint32_t reg, uint8_t value)
+{
+	return 0x52800000u | (reg & 0x1Fu) | ((uint32_t) value << 5);
+}
 
 void Patches::preApply()
 {
 	spdlog::info("Applying FPS patches...");
 
-	// fps limit
+	// fps limit: honour the client setting instead of hardcoding 120.
+	int configuredFps = Settings::fpslimit();
+	if (configuredFps < 20) configuredFps = 20;
+	if (configuredFps > 255) configuredFps = 255;
+	const uint8_t fps = (uint8_t) configuredFps;
+
+	spdlog::info("FPS limit: {}", (int) fps);
+
 #if VER_x32
-	uint8_t fps = 0x78; // 120
+	// The 32-bit build stores the limit as a plain immediate byte.
 	Memory::writeMemory(g_saSym->Abs<uintptr_t>(0x5E49E0), (uintptr_t) &fps, 1);
 	Memory::writeMemory(g_saSym->Abs<uintptr_t>(0x5E492E), (uintptr_t) &fps, 1);
 #else
-	Memory::writeMemory(g_saSym->Abs<uintptr_t>(0x70A38C), (uintptr_t) "\x09\x0F\x80\x52", 4);
-	Memory::writeMemory(g_saSym->Abs<uintptr_t>(0x70A43C), (uintptr_t) "\x08\x0F\x80\x52", 4);
-	Memory::writeMemory(g_saSym->Abs<uintptr_t>(0x70A458), (uintptr_t) "\x09\x0F\x80\x52", 4);
+	// Three frame-limiter constants in the 64-bit build: W9, W8, W9.
+	const uint32_t limitW9 = encodeMovW(9, fps);
+	const uint32_t limitW8 = encodeMovW(8, fps);
+	Memory::writeMemory(g_saSym->Abs<uintptr_t>(0x70A38C), (uintptr_t) &limitW9, 4);
+	Memory::writeMemory(g_saSym->Abs<uintptr_t>(0x70A43C), (uintptr_t) &limitW8, 4);
+	Memory::writeMemory(g_saSym->Abs<uintptr_t>(0x70A458), (uintptr_t) &limitW9, 4);
 #endif
 
 	// show fps

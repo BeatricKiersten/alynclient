@@ -36,7 +36,12 @@ import ro.alynsampmobile.launcher.utils.Utils;
 
 @Obfuscate
 public class SettingsPageFragment extends Fragment {
-    private MaterialAutoCompleteTextView samp_version, game_version;
+    private static final int[] RENDER_SCALE_VALUES = {50, 66, 75, 85, 100};
+    private static final String[] RENDER_SCALE_LABELS = {
+            "Very low (50%)", "Performance (66%)", "Balanced (75%)", "High (85%)", "Native (100%)"
+    };
+
+    private MaterialAutoCompleteTextView samp_version, game_version, render_scale;
     private Switch voice, timestamp, fullscreen, displayfps, systemkeyboard, cleo, aml, monet, modloader, modify_files;
     private MaterialButton data_full, data_lite, restore_button;
     private MaterialButton chat_minus, chat_strings, chat_plus;
@@ -77,6 +82,12 @@ public class SettingsPageFragment extends Fragment {
 
         view.findViewById(R.id.displayfpsIcon).setOnClickListener(v ->
                 showOptionInfo("Display FPS", "Display in-game FPS and Memory information."));
+
+        view.findViewById(R.id.renderscaleIcon).setOnClickListener(v ->
+                showOptionInfo("Render Scale",
+                        "Resolution used to render the game. Lower values give a large FPS boost on weak GPUs "
+                                + "(Helio P35, PowerVR GE8320, ...) at the cost of a softer image, including "
+                                + "the HUD and chat. Changes apply the next time you join a server."));
 
         view.findViewById(R.id.fullscreenmodeIcon).setOnClickListener(v ->
                 showOptionInfo("Fullscreen Mode", "Force the app to be in full screen."));
@@ -125,6 +136,7 @@ public class SettingsPageFragment extends Fragment {
     private void initViews(View view) {
         samp_version = view.findViewById(R.id.samp_version);
         game_version = view.findViewById(R.id.game_version);
+        render_scale = view.findViewById(R.id.render_scale);
         game_version_layout = view.findViewById(R.id.game_version_layout);
         voice = view.findViewById(R.id.voice_switch);
         timestamp = view.findViewById(R.id.timestamp_switch);
@@ -157,6 +169,10 @@ public class SettingsPageFragment extends Fragment {
         samp_version.setAdapter(selectCoreAdapter);
         samp_version.setText(items[settings_prefs.getInt("samp_version", 0)], false);
         samp_version.setOnItemClickListener((adapterView, v, i, l) -> savePreference("samp_version", i));
+
+        ArrayAdapter<String> renderScaleAdapter = new ArrayAdapter<>(requireContext(), R.layout.layout_setting_version, RENDER_SCALE_LABELS);
+        render_scale.setAdapter(renderScaleAdapter);
+        render_scale.setOnItemClickListener((adapterView, v, i, l) -> savePreference("render_scale", RENDER_SCALE_VALUES[i]));
 
         /*String[] gameItems = {"New", "Old"};
         ArrayAdapter<String> selectGameAdapter = new ArrayAdapter<>(requireContext(), R.layout.layout_setting_version, gameItems);
@@ -330,7 +346,24 @@ public class SettingsPageFragment extends Fragment {
         chatsizex.setText(String.valueOf(settings_prefs.getInt("chat_sizex", 400)));
         chatsizey.setText(String.valueOf(settings_prefs.getInt("chat_sizey", 150)));
 
+        render_scale.setText(renderScaleLabel(settings_prefs.getInt("render_scale", 100)), false);
+
         fontsize.setText(String.valueOf(settings_prefs.getFloat("font_size", 26.0f)));
+    }
+
+    private String renderScaleLabel(int percent) {
+        int best = RENDER_SCALE_LABELS.length - 1;
+        int bestDelta = Integer.MAX_VALUE;
+
+        for (int i = 0; i < RENDER_SCALE_VALUES.length; i++) {
+            int delta = Math.abs(RENDER_SCALE_VALUES[i] - percent);
+            if (delta < bestDelta) {
+                bestDelta = delta;
+                best = i;
+            }
+        }
+
+        return RENDER_SCALE_LABELS[best];
     }
 
     private void savePreference(String key, Object value) {

@@ -79,14 +79,18 @@ public class SplashActivity extends AppCompatActivity implements GLSurfaceView.R
         logcat = new Logcat(this);
         logcat.start();
 
-        try {
-            if (!Utils.isTester(this)) {
-                AppLovinSdk.getInstance(this).setMediationProvider("max");
-                AppLovinSdk.initializeSdk(this, configuration -> Log.i("AppLovinSdk", "initialized!"));
-            }
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
+        // Ads are disabled: the AppLovin unit id in this fork is a placeholder,
+        // so initialising the SDK only causes failed loads and retry backoff in
+        // the background. Re-enable both this block and MainActivity's
+        // interstitial with a real unit id.
+        // try {
+        //     if (!Utils.isTester(this)) {
+        //         AppLovinSdk.getInstance(this).setMediationProvider("max");
+        //         AppLovinSdk.initializeSdk(this, configuration -> Log.i("AppLovinSdk", "initialized!"));
+        //     }
+        // } catch (Exception e) {
+        //     e.printStackTrace();
+        // }
 
         ((MaterialTextView) findViewById(R.id.ahahaha)).setText(Utils.copyright);
 
@@ -183,20 +187,20 @@ public class SplashActivity extends AppCompatActivity implements GLSurfaceView.R
                 getSharedPreferences("samp_settings", Context.MODE_PRIVATE).edit().putString("files_type", "lite").apply();
                 dismissDialog();
                 // The update server is retired: skip the update check and go
-                // straight to the launcher. The delay keeps the GPU probe in
-                // onSurfaceCreated() (texture compression type) working.
-                new Handler().postDelayed(this::startMain, 2500);
+                // straight to the launcher. A short delay lets the one-shot GPU
+                // probe in onSurfaceCreated() finish; it no longer needs 2.5 s.
+                new Handler().postDelayed(this::startMain, 400);
             });
 
             full.setOnClickListener(v -> {
                 getSharedPreferences("samp_settings", Context.MODE_PRIVATE).edit().putString("files_type", "full").apply();
                 dismissDialog();
-                new Handler().postDelayed(this::startMain, 2500);
+                new Handler().postDelayed(this::startMain, 400);
             });
 
             filesSelectionDialog.show();
         } else {
-            new Handler().postDelayed(this::startMain, 2500);
+            new Handler().postDelayed(this::startMain, 400);
         }
     }
 

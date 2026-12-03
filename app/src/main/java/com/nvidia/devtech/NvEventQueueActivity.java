@@ -112,6 +112,8 @@ public abstract class NvEventQueueActivity extends AppCompatActivity implements 
     protected boolean ResumeEventDone = false;
     private int fixedWidth = 0;
     private int fixedHeight = 0;
+    /** 100 = native resolution, 50..99 = render the 3D world at a lower resolution. */
+    protected int renderScalePercent = 100;
     private boolean HasGLExtensions = false;
     private String glVendor = null;
     private String glExtensions = null;
@@ -128,6 +130,28 @@ public abstract class NvEventQueueActivity extends AppCompatActivity implements 
     public void setFixedSize(int fw, int fh) {
         fixedWidth = fw;
         fixedHeight = fh;
+    }
+
+    /**
+     * Scales the 3D render buffer while keeping the SurfaceView full-screen.
+     * Games/engines can pick this up before the surface is created.
+     */
+    public void setRenderScalePercent(int percent) {
+        if (percent < 25) percent = 25;
+        if (percent > 100) percent = 100;
+        renderScalePercent = percent;
+    }
+
+    /** Current horizontal buffer/view ratio (1.0 when rendering at native size). */
+    public float getRenderScaleX() {
+        int vw = view != null ? view.getWidth() : 0;
+        return (surfaceWidth > 0 && vw > 0) ? (float) surfaceWidth / (float) vw : 1.0f;
+    }
+
+    /** Current vertical buffer/view ratio (1.0 when rendering at native size). */
+    public float getRenderScaleY() {
+        int vh = view != null ? view.getHeight() : 0;
+        return (surfaceHeight > 0 && vh > 0) ? (float) surfaceHeight / (float) vh : 1.0f;
     }
 
     private int mUseFullscreen = 0;
@@ -703,9 +727,11 @@ public abstract class NvEventQueueActivity extends AppCompatActivity implements 
 
         view = new gSurfaceView(this);
         ((gSurfaceView) view).myActivity = this;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            getWindow().setSustainedPerformanceMode(true);
-        }
+
+        // NOTE: setSustainedPerformanceMode(true) caps the SoC to a "sustainable"
+        // clock level. On low-end devices (Helio P35 / PowerVR GE8320, etc.) that
+        // can significantly reduce the achievable frame rate, so this port does
+        // not request it.
 
         if (view.getParent() != null) {
             System.out.println("view.getParent() != null");
@@ -733,6 +759,22 @@ public abstract class NvEventQueueActivity extends AppCompatActivity implements 
                 if (fixedWidth != 0 && fixedHeight != 0) {
                     System.out.println("Setting fixed window size");
                     holder.setFixedSize(fixedWidth, fixedHeight);
+                } else if (renderScalePercent > 0 && renderScalePercent < 100) {
+                    // The view may not be laid out yet on the first surface
+                    // creation, so fall back to the display size.
+                    int vw = view.getWidth();
+                    int vh = view.getHeight();
+                    if (vw <= 0 || vh <= 0) {
+                        vw = getResources().getDisplayMetrics().widthPixels;
+                        vh = getResources().getDisplayMetrics().heightPixels;
+                    }
+                    if (vw > 0 && vh > 0) {
+                        int sw = Math.max(320, (int) ((long) vw * renderScalePercent / 100));
+                        int sh = Math.max(240, (int) ((long) vh * renderScalePercent / 100));
+                        Log.i("NvEventQueue", "Render scale " + renderScalePercent + "%: "
+                                + vw + "x" + vh + " -> " + sw + "x" + sh);
+                        holder.setFixedSize(sw, sh);
+                    }
                 }
 
                 ranInit = true;

@@ -67,11 +67,15 @@ public OnWebClosed(playerid, viewid)
 
    | Command | What it does |
    |---|---|
-   | `/webtest` | Shows the demo page: `+1` counter, `Ping`, `Info`, `Close` |
-   | `/webping` | Sends a server → page event (`pong`) |
+   | `/webui` | Opens the server-driven demo page (alias: `/webtest`, which is intercepted by the Alyn client's built-in offline page) |
+   | `/webping` | Server → page ping: the page answers `pong` and the chat + page show the measured round-trip |
    | `/webclose` | Destroys the page |
    | `/webpass` | Toggles display-only mode: the page stays visible on top but all touches reach the game behind it |
    | `/webresize` | Moves/resizes the page live (3 preset rectangles), without reloading the HTML |
+
+   The view is opened only on demand with `/webui`; it is not opened
+   automatically on spawn (a live WebView overlay costs GPU time on low-end
+   devices).
 
    Pressing `+1` in the page fires `OnWebEvent("inc")`; the server increments a
    per-player counter and replies via `Web_Send`, so the round-trip is visible

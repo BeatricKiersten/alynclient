@@ -1,6 +1,7 @@
 package ro.alynsampmobile.game;
 
 import android.content.Context;
+import android.graphics.Matrix;
 import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
@@ -22,6 +23,10 @@ public class SAMP extends GTASA {
     private static final String TAG = "SAMP";
 
     public UI ui;
+
+    /** Reused to map view touches into the (possibly smaller) render buffer. */
+    private final Matrix touchScaleMatrix = new Matrix();
+    private final Matrix touchUnscaleMatrix = new Matrix();
 
     private native void initializeSAMP(UI ui, String gameDir, boolean isOffline);
 
@@ -92,6 +97,14 @@ public class SAMP extends GTASA {
 
         loadLibraries();
 
+        // Apply the render scale before the GL surface is created. The surface
+        // callback in NvEventQueueActivity reads this and sizes the buffer
+        // accordingly, while the SurfaceView itself stays full-screen.
+        int renderScale = getSharedPreferences("samp_settings", Context.MODE_PRIVATE)
+                .getInt("render_scale", 100);
+        setRenderScalePercent(renderScale);
+        Log.i(TAG, "Render scale: " + renderScale + "%");
+
         super.onCreate(savedInstanceState);
         Toast.makeText(this, "SA-MP Mobile Started", Toast.LENGTH_LONG).show();
 
@@ -150,6 +163,20 @@ public class SAMP extends GTASA {
 
     @Override
     public boolean onTouchEvent(MotionEvent event) {
+        // When the 3D buffer is smaller than the view, map touches into the
+        // buffer's coordinate space. The WebView overlay consumes its own
+        // touches before this method, so its buttons stay in view coordinates.
+        final float scaleX = getRenderScaleX();
+        final float scaleY = getRenderScaleY();
+        final boolean scaleTouch = Math.abs(scaleX - 1.0f) > 0.001f
+                || Math.abs(scaleY - 1.0f) > 0.001f;
+
+        if (scaleTouch) {
+            touchScaleMatrix.setScale(scaleX, scaleY);
+            touchUnscaleMatrix.setScale(1.0f / scaleX, 1.0f / scaleY);
+            event.transform(touchScaleMatrix);
+        }
+
         if (ui != null) {
             ui.onTouchEvent(event);
         }
@@ -183,6 +210,11 @@ public class SAMP extends GTASA {
         } catch (UnsatisfiedLinkError e) {
             e.printStackTrace();
         }
+
+        if (scaleTouch) {
+            event.transform(touchUnscaleMatrix);
+        }
+
         return super.onTouchEvent(event);
     }
 

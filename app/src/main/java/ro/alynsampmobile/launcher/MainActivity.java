@@ -67,13 +67,13 @@ public class MainActivity extends AppCompatActivity implements MaxAdListener, Ma
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
 
-        try {
-            if (interstitialAd == null && !Utils.isTester(this)) {
-                createInterstitialAd();
-            }
-        } catch (Exception e) {
-            Log.e("MainActivity", "Error creating interstitialAd: " + e.getMessage());
-        }
+        // Ads are disabled in this fork: the AppLovin unit id is a placeholder,
+        // so loading it only causes repeated failed requests/retry backoff.
+        // To re-enable, restore createInterstitialAd() with a real unit id and
+        // the AppLovin init block in SplashActivity.
+        // if (interstitialAd == null && !Utils.isTester(this)) {
+        //     createInterstitialAd();
+        // }
 
         ((MaterialTextView) findViewById(R.id.ahahaha)).setText(Utils.copyright);
 
@@ -107,10 +107,13 @@ public class MainActivity extends AppCompatActivity implements MaxAdListener, Ma
         // show rating dialog
         SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(this);
         boolean hasRated = prefs.getBoolean("hasRated", false);
-        if (!hasRated) {
+        boolean rateDialogShown = prefs.getBoolean("rate_dialog_shown", false);
+        if (!hasRated && !rateDialogShown) {
+            // Ask once per install instead of blocking every launch.
+            prefs.edit().putBoolean("rate_dialog_shown", true).apply();
+
             RateUsDialog rateUsDialog = new RateUsDialog(MainActivity.this);
             Objects.requireNonNull(rateUsDialog.getWindow()).setBackgroundDrawable(new ColorDrawable(ContextCompat.getColor(MainActivity.this, android.R.color.transparent)));
-            rateUsDialog.setCancelable(false);
             rateUsDialog.show();
         }
 
@@ -403,6 +406,17 @@ public class MainActivity extends AppCompatActivity implements MaxAdListener, Ma
     }
 
     @Override
+    protected void onStop() {
+        // The launcher and the game share one process. Release the overlay and
+        // its WebView before the game takes over so it cannot keep rendering in
+        // the background while the player is in-game.
+        if (webTest != null) {
+            webTest.destroyCurrent();
+        }
+        super.onStop();
+    }
+
+    @Override
     protected void onDestroy() {
         if (webTest != null) {
             webTest.destroyCurrent();
@@ -421,10 +435,8 @@ public class MainActivity extends AppCompatActivity implements MaxAdListener, Ma
 
         super.onBackPressed();
         try {
-            if (interstitialAd.isReady()) {
+            if (interstitialAd != null && interstitialAd.isReady()) {
                 interstitialAd.showAd();
-            } else {
-                Log.e("interstitialAd", "interstitialAd not ready!");
             }
         } catch (Exception e) {
             Log.e("MainActivity", "Error showing interstitialAd: " + e.getMessage());

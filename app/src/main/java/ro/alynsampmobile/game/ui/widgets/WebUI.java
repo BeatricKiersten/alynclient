@@ -126,6 +126,10 @@ public class WebUI {
 
         ensureWebView();
 
+        // Resume a WebView that was paused when a previous page was closed.
+        webView.onResume();
+        webView.resumeTimers();
+
         webView.setFocusable(interactive);
         webView.setClickable(interactive);
         container.setInteractive(interactive);
@@ -190,7 +194,13 @@ public class WebUI {
         viewId = -1;
         container.setVisibility(View.GONE);
         if (webView != null) {
+            // Free the page and stop WebView rendering/timers immediately: the
+            // overlay is often closed right before heavy gameplay, and a live
+            // transparent WebView still costs GPU/CPU time in the shared process.
+            webView.stopLoading();
             webView.loadUrl("about:blank");
+            webView.onPause();
+            webView.pauseTimers();
         }
     }
 
@@ -199,6 +209,16 @@ public class WebUI {
 
         visible = show;
         container.setVisibility(show ? View.VISIBLE : View.GONE);
+
+        if (webView != null) {
+            if (show) {
+                webView.onResume();
+                webView.resumeTimers();
+            } else {
+                webView.onPause();
+                webView.pauseTimers();
+            }
+        }
     }
 
     public void loadHtml(int id, String html) {
@@ -274,7 +294,11 @@ public class WebUI {
 
         webView = new WebView(activity);
         webView.setBackgroundColor(Color.TRANSPARENT);
-        webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+        // Let the framework pick the layer type. Forcing LAYER_TYPE_HARDWARE on
+        // a fully transparent, full-screen WebView adds an extra offscreen
+        // buffer on weak GPUs; the default (hardware accelerated, no explicit
+        // layer) is cheaper here.
+        webView.setLayerType(View.LAYER_TYPE_NONE, null);
 
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -287,6 +311,9 @@ public class WebUI {
         settings.setSupportZoom(false);
         settings.setBuiltInZoomControls(false);
         settings.setMediaPlaybackRequiresUserGesture(true);
+        // The overlay is only visible while it is on screen; do not keep an
+        // offscreen raster of the page in memory.
+        settings.setOffscreenPreRaster(false);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             settings.setForceDark(WebSettings.FORCE_DARK_OFF);
         }

@@ -8,12 +8,17 @@
  * Build:  pawncc webtest.pwn -o webtest.amx -i../pawno/include
  * Load:   filterscripts webtest  (in server.cfg)
  *
- * In-game commands:
- *   /webtest     show the demo page (counter + ping + close)
+ * In-game commands (note: the Alyn client itself reserves /webtest for its
+ * built-in offline page, so /webui is the server-driven equivalent):
+ *   /webui       show the server-driven demo page (alias of /webtest)
  *   /webping     send a server -> page event ("pong")
  *   /webclose    destroy the page
  *   /webpass     toggle display-only mode (see-through + click-through)
  *   /webresize   move/resize the page live, without reloading the HTML
+ *
+ * The view is opened only on demand (/webui). It is deliberately not opened
+ * automatically on spawn: a live WebView overlay costs GPU time and hurts the
+ * frame rate on low-end devices.
  *
  * Page -> server events handled in OnWebEvent:
  *   inc   +1 counter, server replies with "count"
@@ -32,7 +37,20 @@
 static g_WebCount[MAX_PLAYERS];
 static g_WebPass[MAX_PLAYERS];
 static g_WebSizeStep[MAX_PLAYERS];
+static g_WebPingTick[MAX_PLAYERS];
 static g_WebTestHtml[3072];
+
+// Opens the demo view (also used by /webui).
+static OpenWebTest(playerid)
+{
+    g_WebCount[playerid] = 0;
+
+    // centered 70% x 60% interactive panel
+    Web_Create(playerid, WEBTEST_VIEW_ID, g_WebTestHtml, 0.15, 0.2, 0.7, 0.6, true);
+    Web_Send(playerid, WEBTEST_VIEW_ID, "count", "0");
+
+    printf("[webtest] player %d opened the demo view", playerid);
+}
 
 static BuildWebTestHtml()
 {
@@ -53,6 +71,9 @@ static BuildWebTestHtml()
     strcat(g_WebTestHtml, "alynweb.on('count',function(p){document.getElementById('out').textContent='count: '+p;});");
     strcat(g_WebTestHtml, "alynweb.on('pong',function(p){document.getElementById('out').textContent='pong '+p;});");
     strcat(g_WebTestHtml, "alynweb.on('server',function(p){document.getElementById('out').textContent=p;});");
+    // server -> page ping: answer immediately, the server measures the RTT
+    strcat(g_WebTestHtml, "alynweb.on('ping',function(p){alynweb.emit('pong',String(Date.now()));});");
+    strcat(g_WebTestHtml, "alynweb.on('rtt',function(p){document.getElementById('out').textContent='RTT: '+p+' ms';});");
     strcat(g_WebTestHtml, "</script>");
 }
 
@@ -61,7 +82,8 @@ public OnFilterScriptInit()
     BuildWebTestHtml();
 
     print("\n-- AlynWeb webtest filterscript loaded --");
-    print("-- in game: /webtest  /webping  /webclose --");
+    print("-- in game: /webui /webping /webclose /webpass /webresize --");
+    print("-- /webtest is intercepted by the Alyn client's local demo page --");
     return 1;
 }
 
@@ -83,36 +105,34 @@ public OnPlayerConnect(playerid)
     g_WebCount[playerid] = 0;
     g_WebPass[playerid] = 0;
     g_WebSizeStep[playerid] = 0;
+    g_WebPingTick[playerid] = 0;
     return 1;
 }
 
 public OnPlayerSpawn(playerid)
 {
-    SendClientMessage(playerid, 0x00E0FFFF, "[AlynWeb] type /webtest to open the demo page.");
+    SendClientMessage(playerid, 0x00E0FFFF, "[AlynWeb] /webui opens the server demo page, /webping measures the round-trip.");
     return 1;
 }
 
 public OnPlayerCommandText(playerid, cmdtext[])
 {
-    if (!strcmp(cmdtext, "/webtest", true))
+    if (!strcmp(cmdtext, "/webui", true) || (!strcmp(cmdtext, "/webtest", true)))
     {
-        g_WebCount[playerid] = 0;
-
-        // centered 70% x 60% interactive panel
-        Web_Create(playerid, WEBTEST_VIEW_ID, g_WebTestHtml, 0.15, 0.2, 0.7, 0.6, true);
-        Web_Send(playerid, WEBTEST_VIEW_ID, "count", "0");
-
-        printf("[webtest] player %d opened the demo view", playerid);
-        SendClientMessage(playerid, 0x00E0FFFF, "[AlynWeb] /webtest: view created. /webclose to close.");
+        // NOTE: in the Alyn client /webtest is a built-in client command (the
+        // offline page), so use /webui there; /webtest works on other clients.
+        OpenWebTest(playerid);
+        SendClientMessage(playerid, 0x00E0FFFF, "[AlynWeb] /webui: view created. /webclose to close.");
         return 1;
     }
     else if (!strcmp(cmdtext, "/webping", true))
     {
-        new reply[64];
-        format(reply, sizeof(reply), "%d ms", GetTickCount());
-        Web_Send(playerid, WEBTEST_VIEW_ID, "pong", reply);
+        // true round-trip: server -> page ("ping"), page replies ("pong"),
+        // the server measures how long that took and tells the page + chat.
+        g_WebPingTick[playerid] = GetTickCount();
+        Web_Send(playerid, WEBTEST_VIEW_ID, "ping", "");
 
-        SendClientMessage(playerid, 0x00E0FFFF, "[AlynWeb] /webping: event sent.");
+        SendClientMessage(playerid, 0x00E0FFFF, "[AlynWeb] /webping: ping sent to the page, waiting for pong...");
         return 1;
     }
     else if (!strcmp(cmdtext, "/webpass", true))
@@ -161,6 +181,7 @@ public OnPlayerCommandText(playerid, cmdtext[])
 public OnPlayerDisconnect(playerid, reason)
 {
     g_WebCount[playerid] = 0;
+    g_WebPingTick[playerid] = 0;
     return 1;
 }
 
@@ -182,6 +203,23 @@ public OnWebEvent(playerid, viewid, const event[], const payload[])
         new reply[64];
         format(reply, sizeof(reply), "%d ms", GetTickCount());
         Web_Send(playerid, viewid, "pong", reply);
+    }
+    else if (!strcmp(event, "pong"))
+    {
+        // the page answered our /webping -> report the measured round-trip
+        new rtt = 0;
+        if (g_WebPingTick[playerid] != 0)
+        {
+            rtt = GetTickCount() - g_WebPingTick[playerid];
+            g_WebPingTick[playerid] = 0;
+        }
+
+        new msg[64];
+        format(msg, sizeof(msg), "%d", rtt);
+        Web_Send(playerid, viewid, "rtt", msg);
+
+        format(msg, sizeof(msg), "[AlynWeb] pong! server <-> page round-trip: %d ms", rtt);
+        SendClientMessage(playerid, 0x00E0FFFF, msg);
     }
     else if (!strcmp(event, "info"))
     {
