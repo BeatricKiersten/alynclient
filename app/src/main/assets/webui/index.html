@@ -86,6 +86,8 @@
         <button id="info">Send info</button>
         <button id="clear">Clear log</button>
         <button class="danger" id="close">Close UI</button>
+        <button id="pass">Touch-through</button>
+        <button id="resize">Resize</button>
       </div>
       <div class="log" id="log"></div>
     </main>
@@ -149,6 +151,23 @@
   });
   document.getElementById('close').addEventListener('click', function () {
     window.alynweb.close();
+  });
+  document.getElementById('pass').addEventListener('click', function () {
+    window.alynweb.emit('toggle-touch', '');
+  });
+  document.getElementById('resize').addEventListener('click', function () {
+    window.alynweb.emit('resize', '');
+  });
+
+  window.alynweb.on('touch', function (payload) {
+    stateEl.textContent = payload === 'off' ? 'PASS-THROUGH' : 'CONNECTED';
+    footerEl.textContent = payload === 'off'
+      ? 'touches now reach the game underneath (display-only)'
+      : 'overlay is interactive again';
+  });
+
+  window.alynweb.on('bounds', function (payload) {
+    footerEl.textContent = 'bounds: ' + payload;
   });
 
   window.alynweb.on('pong', function (payload) {

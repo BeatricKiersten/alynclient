@@ -27,6 +27,8 @@ namespace
 		WEB_OP_EVENT = 5,
 		WEB_OP_PAUSE = 6,
 		WEB_OP_DESTROY_ALL = 7,
+		WEB_OP_BOUNDS = 8,
+		WEB_OP_INTERACTIVE = 9,
 	};
 
 	enum WebC2SOpcode : uint8_t
@@ -137,6 +139,31 @@ namespace
 			case WEB_OP_DESTROY_ALL:
 			{
 				g_java->webDestroyAll();
+				break;
+			}
+
+			case WEB_OP_BOUNDS:
+			{
+				uint16_t viewId = 0;
+				float x = 0.0f, y = 0.0f, w = 1.0f, h = 1.0f;
+
+				if (!bsData.Read(viewId) ||
+					!bsData.Read(x) || !bsData.Read(y) || !bsData.Read(w) || !bsData.Read(h))
+				{
+					return;
+				}
+
+				g_java->webSetBounds(viewId, x, y, w, h);
+				break;
+			}
+
+			case WEB_OP_INTERACTIVE:
+			{
+				uint16_t viewId = 0;
+				uint8_t interactive = 1;
+				if (!bsData.Read(viewId) || !bsData.Read(interactive)) return;
+
+				g_java->webSetInteractive(viewId, interactive != 0);
 				break;
 			}
 

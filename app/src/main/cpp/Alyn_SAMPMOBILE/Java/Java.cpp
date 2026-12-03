@@ -50,6 +50,8 @@ Java::Java(JNIEnv* env, jobject sampObj, jobject uiObj)
 	m_webCreate = env->GetMethodID(uiClass, "webCreate", "(IFFFFZ)V");
 	m_webDestroy = env->GetMethodID(uiClass, "webDestroy", "(I)V");
 	m_webSetVisible = env->GetMethodID(uiClass, "webSetVisible", "(IZ)V");
+	m_webSetBounds = env->GetMethodID(uiClass, "webSetBounds", "(IFFFF)V");
+	m_webSetInteractive = env->GetMethodID(uiClass, "webSetInteractive", "(IZ)V");
 	m_webLoadHtml = env->GetMethodID(uiClass, "webLoadHtml", "(ILjava/lang/String;)V");
 	m_webExecuteJs = env->GetMethodID(uiClass, "webExecuteJs", "(ILjava/lang/String;)V");
 	m_webSendEvent = env->GetMethodID(uiClass, "webSendEvent", "(ILjava/lang/String;Ljava/lang/String;)V");
@@ -201,6 +203,23 @@ void Java::webSetVisible(int viewId, bool visible)
 	if (!env) return;
 
 	env->CallVoidMethod(m_uiActivity, m_webSetVisible, (jint) viewId, (jboolean) visible);
+}
+
+void Java::webSetBounds(int viewId, float x, float y, float w, float h)
+{
+	JNIEnv* env = getEnv();
+	if (!env) return;
+
+	env->CallVoidMethod(m_uiActivity, m_webSetBounds, (jint) viewId,
+			(jfloat) x, (jfloat) y, (jfloat) w, (jfloat) h);
+}
+
+void Java::webSetInteractive(int viewId, bool interactive)
+{
+	JNIEnv* env = getEnv();
+	if (!env) return;
+
+	env->CallVoidMethod(m_uiActivity, m_webSetInteractive, (jint) viewId, (jboolean) interactive);
 }
 
 void Java::webLoadHtml(int viewId, const char* html)

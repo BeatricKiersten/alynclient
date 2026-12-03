@@ -31,7 +31,9 @@ enum
     ALYNWEB_OP_EXECUTE,
     ALYNWEB_OP_EVENT,
     ALYNWEB_OP_PAUSE,
-    ALYNWEB_OP_DESTROY_ALL
+    ALYNWEB_OP_DESTROY_ALL,
+    ALYNWEB_OP_BOUNDS,
+    ALYNWEB_OP_INTERACTIVE
 };
 
 enum
@@ -106,6 +108,49 @@ stock Web_Show(playerid, viewid, bool:show = true)
     BS_WriteUint8(bs, ALYNWEB_OP_VISIBLE);
     BS_WriteUint16(bs, viewid);
     BS_WriteUint8(bs, show ? 1 : 0);
+
+    new result = PR_SendRPC(bs, playerid, ALYNWEB_RPC_S2C);
+
+    BS_Delete(bs);
+    return result;
+}
+
+/*
+ * Moves/resizes an existing view WITHOUT reloading its HTML.
+ * x/y/w/h are normalized screen coordinates (0.0 - 1.0), relative to the
+ * current container size, so the page keeps its state (JS variables, scroll,
+ * form input). Useful for open/close animations or repositioning HUD panels.
+ */
+stock Web_SetBounds(playerid, viewid, Float:x, Float:y, Float:w, Float:h)
+{
+    new BitStream:bs = BS_New();
+
+    BS_WriteUint8(bs, ALYNWEB_OP_BOUNDS);
+    BS_WriteUint16(bs, viewid);
+    BS_WriteFloat(bs, x);
+    BS_WriteFloat(bs, y);
+    BS_WriteFloat(bs, w);
+    BS_WriteFloat(bs, h);
+
+    new result = PR_SendRPC(bs, playerid, ALYNWEB_RPC_S2C);
+
+    BS_Delete(bs);
+    return result;
+}
+
+/*
+ * Toggles touch handling at runtime.
+ * interactive = false -> display-only overlay: the page is still rendered on
+ * top, but every touch (even inside the view rect) reaches the game behind it.
+ * Re-enable it (e.g. when the player opens a menu) with true.
+ */
+stock Web_SetInteractive(playerid, viewid, bool:interactive = true)
+{
+    new BitStream:bs = BS_New();
+
+    BS_WriteUint8(bs, ALYNWEB_OP_INTERACTIVE);
+    BS_WriteUint16(bs, viewid);
+    BS_WriteUint8(bs, interactive ? 1 : 0);
 
     new result = PR_SendRPC(bs, playerid, ALYNWEB_RPC_S2C);
 

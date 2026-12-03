@@ -1,9 +1,11 @@
 package ro.alynsampmobile.game.ui.widgets;
 
 import android.app.Activity;
+import android.content.Context;
 import android.graphics.Color;
 import android.os.Build;
 import android.util.Log;
+import android.view.MotionEvent;
 import android.view.View;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
@@ -80,18 +82,32 @@ public class WebUI {
     private final Activity activity;
     private final Listener listener;
 
-    private final FrameLayout container;
+    private final TouchFrame container;
     private WebView webView;
 
     private int viewId = -1;
     private boolean visible = false;
+    private boolean interactive = true;
+
+    // Current normalized bounds (0.0 - 1.0), reapplied whenever the host lays out.
+    private float boundsX = 0.0f, boundsY = 0.0f, boundsW = 1.0f, boundsH = 1.0f;
 
     public WebUI(Activity activity, Listener listener) {
         this.activity = activity;
         this.listener = listener;
 
-        container = new FrameLayout(activity);
+        container = new TouchFrame(activity);
         container.setVisibility(View.GONE);
+
+        // Re-apply normalized bounds when the host is (re)laid out, e.g. the
+        // first layout pass after addContentView or a screen-size change.
+        container.addOnLayoutChangeListener((v, left, top, right, bottom,
+                oldLeft, oldTop, oldRight, oldBottom) -> {
+            if (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop) {
+                applyBounds();
+            }
+        });
+
         activity.addContentView(container, new FrameLayout.LayoutParams(-1, -1));
     }
 
@@ -102,24 +118,66 @@ public class WebUI {
     /** Creates (or replaces) the current web view. Coordinates are normalized (0.0 - 1.0). */
     public void create(int id, float x, float y, float w, float h, boolean interactive) {
         this.viewId = id;
+        this.interactive = interactive;
+        this.boundsX = x;
+        this.boundsY = y;
+        this.boundsW = w;
+        this.boundsH = h;
+
         ensureWebView();
 
         webView.setFocusable(interactive);
         webView.setClickable(interactive);
+        container.setInteractive(interactive);
 
-        container.post(() -> {
-            int cw = container.getWidth();
-            int ch = container.getHeight();
-            if (cw == 0 || ch == 0) return;
-
-            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
-                    (int) (w * cw), (int) (h * ch));
-            lp.leftMargin = (int) (x * cw);
-            lp.topMargin = (int) (y * ch);
-            webView.setLayoutParams(lp);
-        });
-
+        applyBounds();
         setVisible(id, visible);
+    }
+
+    /** Moves/resizes the current view without reloading its HTML. Normalized coordinates. */
+    public void setBounds(int id, float x, float y, float w, float h) {
+        if (id != viewId) return;
+
+        this.boundsX = x;
+        this.boundsY = y;
+        this.boundsW = w;
+        this.boundsH = h;
+        applyBounds();
+    }
+
+    /**
+     * Toggles whether this view swallows touches. When false the page is
+     * display-only: the overlay stays on top (and stays visible), but every
+     * touch falls through to the game/launcher view underneath.
+     */
+    public void setInteractive(int id, boolean interactive) {
+        if (id != viewId) return;
+
+        this.interactive = interactive;
+        container.setInteractive(interactive);
+        if (webView != null) {
+            webView.setFocusable(interactive);
+            webView.setClickable(interactive);
+        }
+    }
+
+    public boolean isInteractive() {
+        return interactive;
+    }
+
+    private void applyBounds() {
+        if (webView == null) return;
+
+        int cw = container.getWidth();
+        int ch = container.getHeight();
+        if (cw <= 0 || ch <= 0) return; // retried by the layout listener
+
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                Math.max(1, (int) (boundsW * cw)),
+                Math.max(1, (int) (boundsH * ch)));
+        lp.leftMargin = (int) (boundsX * cw);
+        lp.topMargin = (int) (boundsY * ch);
+        webView.setLayoutParams(lp);
     }
 
     public void destroy(int id) {
@@ -265,6 +323,33 @@ public class WebUI {
         } catch (Exception e) {
             Log.e(TAG, "Failed to read asset " + path, e);
             return null;
+        }
+    }
+
+    /**
+     * Full-screen host for the WebView. In interactive mode it behaves like a
+     * normal FrameLayout; in display-only mode dispatchTouchEvent() returns
+     * false, so the whole overlay — including the WebView rect — is transparent
+     * to touches and the view underneath keeps handling them. Rendering is not
+     * affected: the page is still composited on top.
+     */
+    private static final class TouchFrame extends FrameLayout {
+        private volatile boolean interactive = true;
+
+        TouchFrame(Context context) {
+            super(context);
+        }
+
+        void setInteractive(boolean value) {
+            interactive = value;
+        }
+
+        @Override
+        public boolean dispatchTouchEvent(MotionEvent ev) {
+            if (!interactive) {
+                return false;
+            }
+            return super.dispatchTouchEvent(ev);
         }
     }
 

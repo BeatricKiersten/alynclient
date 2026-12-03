@@ -2,6 +2,8 @@ package ro.alynsampmobile.launcher;
 
 import android.graphics.Color;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -30,6 +32,7 @@ public class WebViewTestActivity extends AppCompatActivity implements WebUI.List
     private static final String TAG = "WebViewTest";
 
     private WebUI webUI;
+    private int resizeStep;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -64,6 +67,32 @@ public class WebViewTestActivity extends AppCompatActivity implements WebUI.List
         } else if ("info".equals(event)) {
             webUI.sendEvent(viewId, "server", "local test ok: " + payload);
             Toast.makeText(this, "AlynBridge ok", Toast.LENGTH_SHORT).show();
+        } else if ("toggle-touch".equals(event)) {
+            // Simulates Web_SetInteractive(..., false), then restores after 8s
+            // so the page can be used again.
+            webUI.setInteractive(viewId, false);
+            webUI.sendEvent(viewId, "touch", "off");
+            Toast.makeText(this, "Click-through ON for 8s", Toast.LENGTH_LONG).show();
+
+            final WebUI overlay = webUI;
+            new Handler(Looper.getMainLooper()).postDelayed(() -> {
+                if (overlay.isVisible()) {
+                    overlay.setInteractive(viewId, true);
+                    overlay.sendEvent(viewId, "touch", "on");
+                }
+            }, 8000);
+        } else if ("resize".equals(event)) {
+            // Simulates Web_SetBounds(...): live resize, no reload.
+            resizeStep = (resizeStep + 1) % 3;
+            float x, y, w, h;
+            switch (resizeStep) {
+                case 1: x = 0.08f; y = 0.30f; w = 0.60f; h = 0.60f; break;
+                case 2: x = 0.30f; y = 0.10f; w = 0.62f; h = 0.45f; break;
+                default: x = 0.05f; y = 0.08f; w = 0.90f; h = 0.84f; break;
+            }
+            webUI.setBounds(viewId, x, y, w, h);
+            webUI.sendEvent(viewId, "bounds", String.format(
+                    java.util.Locale.US, "x=%.2f y=%.2f w=%.2f h=%.2f", x, y, w, h));
         }
     }
 

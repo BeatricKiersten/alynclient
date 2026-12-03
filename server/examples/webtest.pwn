@@ -9,9 +9,11 @@
  * Load:   filterscripts webtest  (in server.cfg)
  *
  * In-game commands:
- *   /webtest   show the demo page (counter + ping + close)
- *   /webping   send a server -> page event ("pong")
- *   /webclose  destroy the page
+ *   /webtest     show the demo page (counter + ping + close)
+ *   /webping     send a server -> page event ("pong")
+ *   /webclose    destroy the page
+ *   /webpass     toggle display-only mode (see-through + click-through)
+ *   /webresize   move/resize the page live, without reloading the HTML
  *
  * Page -> server events handled in OnWebEvent:
  *   inc   +1 counter, server replies with "count"
@@ -28,6 +30,8 @@
 #define WEBTEST_VIEW_ID     (1)
 
 static g_WebCount[MAX_PLAYERS];
+static g_WebPass[MAX_PLAYERS];
+static g_WebSizeStep[MAX_PLAYERS];
 static g_WebTestHtml[3072];
 
 static BuildWebTestHtml()
@@ -77,6 +81,8 @@ public OnFilterScriptExit()
 public OnPlayerConnect(playerid)
 {
     g_WebCount[playerid] = 0;
+    g_WebPass[playerid] = 0;
+    g_WebSizeStep[playerid] = 0;
     return 1;
 }
 
@@ -107,6 +113,38 @@ public OnPlayerCommandText(playerid, cmdtext[])
         Web_Send(playerid, WEBTEST_VIEW_ID, "pong", reply);
 
         SendClientMessage(playerid, 0x00E0FFFF, "[AlynWeb] /webping: event sent.");
+        return 1;
+    }
+    else if (!strcmp(cmdtext, "/webpass", true))
+    {
+        // display-only overlay: still rendered on top, but every touch
+        // (even inside the view rect) reaches the game controls behind it.
+        g_WebPass[playerid] = !g_WebPass[playerid];
+        Web_SetInteractive(playerid, WEBTEST_VIEW_ID, g_WebPass[playerid] == 0);
+
+        if (g_WebPass[playerid])
+        {
+            SendClientMessage(playerid, 0x00E0FFFF, "[AlynWeb] /webpass: click-through ON - the page is now display-only.");
+        }
+        else
+        {
+            SendClientMessage(playerid, 0x00E0FFFF, "[AlynWeb] /webpass: interactive again.");
+        }
+        return 1;
+    }
+    else if (!strcmp(cmdtext, "/webresize", true))
+    {
+        // live move/resize, HTML state (counter, handlers) is preserved
+        g_WebSizeStep[playerid] = (g_WebSizeStep[playerid] + 1) % 3;
+
+        switch (g_WebSizeStep[playerid])
+        {
+            case 1: Web_SetBounds(playerid, WEBTEST_VIEW_ID, 0.55, 0.40, 0.40, 0.55);
+            case 2: Web_SetBounds(playerid, WEBTEST_VIEW_ID, 0.02, 0.02, 0.45, 0.35);
+            default: Web_SetBounds(playerid, WEBTEST_VIEW_ID, 0.15, 0.20, 0.70, 0.60);
+        }
+
+        SendClientMessage(playerid, 0x00E0FFFF, "[AlynWeb] /webresize: view moved/resized (no reload).");
         return 1;
     }
     else if (!strcmp(cmdtext, "/webclose", true))

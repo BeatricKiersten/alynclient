@@ -27,6 +27,8 @@ public:
 	void webCreate(int viewId, float x, float y, float w, float h, bool interactive);
 	void webDestroy(int viewId);
 	void webSetVisible(int viewId, bool visible);
+	void webSetBounds(int viewId, float x, float y, float w, float h);
+	void webSetInteractive(int viewId, bool interactive);
 	void webLoadHtml(int viewId, const char* html);
 	void webExecuteJs(int viewId, const char* js);
 	void webSendEvent(int viewId, const char* event, const char* payload);
@@ -56,6 +58,8 @@ private:
 	jmethodID m_webCreate;
 	jmethodID m_webDestroy;
 	jmethodID m_webSetVisible;
+	jmethodID m_webSetBounds;
+	jmethodID m_webSetInteractive;
 	jmethodID m_webLoadHtml;
 	jmethodID m_webExecuteJs;
 	jmethodID m_webSendEvent;

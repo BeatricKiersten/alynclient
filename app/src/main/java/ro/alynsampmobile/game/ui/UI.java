@@ -310,6 +310,22 @@ public class UI implements ButtonPanel.Listener, Voice.Listener, Dialog.Listener
         });
     }
 
+    public void webSetBounds(int viewId, float x, float y, float w, float h) {
+        samp.runOnUiThread(() -> {
+            if (webUI != null) {
+                webUI.setBounds(viewId, x, y, w, h);
+            }
+        });
+    }
+
+    public void webSetInteractive(int viewId, boolean interactive) {
+        samp.runOnUiThread(() -> {
+            if (webUI != null) {
+                webUI.setInteractive(viewId, interactive);
+            }
+        });
+    }
+
     public void webLoadHtml(int viewId, String html) {
         samp.runOnUiThread(() -> {
             if (webUI != null) {

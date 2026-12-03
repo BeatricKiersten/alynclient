@@ -78,6 +78,8 @@ this client's RakNet fork and Pawn.RakNet.
 | 5 | EVENT | `uint16 view, string32 event, string32 payload` |
 | 6 | PAUSE | `uint8 paused` |
 | 7 | DESTROY_ALL | — |
+| 8 | BOUNDS | `uint16 view, float x,y,w,h` (live move/resize, no reload) |
+| 9 | INTERACTIVE | `uint16 view, uint8 interactive` (runtime touch pass-through) |
 
 ### C2S (209)
 
@@ -94,6 +96,32 @@ String encoding = `uint8`/`uint32` length prefix + raw UTF-8 bytes
 `x, y, w, h` are normalized to the screen (0.0–1.0) so a single layout works
 across every Android resolution/aspect ratio. The client multiplies by the
 container size when sizing the overlay.
+
+- `Web_Create(..., x, y, w, h, interactive)` sets the initial rectangle.
+- `Web_SetBounds(playerid, viewid, x, y, w, h)` moves/resizes it live without
+  reloading the HTML (page state is preserved), e.g. for slide-in panels or
+  resizing a HUD.
+- `Web_SetInteractive(playerid, viewid, false)` makes a view display-only:
+  see-through *and* click-through (see below). `true` restores input.
+
+## 3.1 Touch pass-through (display-only overlays)
+
+`interactive = false` (or `Web_SetInteractive(..., false)`) is the "show it but
+let the player keep playing" mode:
+
+- the WebView keeps rendering on top of the game and stays fully visible;
+- it does not receive any touch events — even inside its rectangle — so taps,
+  swipes and the on-screen controls go to the game view underneath;
+- there is no dimming or input capture, so it is suitable for passive HUDs,
+  kill feeds, scoreboards, subtitles, status bars, etc.
+
+The implementation is a host `FrameLayout` whose `dispatchTouchEvent()` returns
+`false` while non-interactive, so Android's normal hit-testing skips the whole
+overlay and continues with the sibling game/launcher view.
+
+A server can flip a single view between interactive and display-only at
+runtime: e.g. a passive minimap panel while driving, then
+`Web_SetInteractive(..., true)` when the player opens its settings popup.
 
 ## 4. Security model
 
@@ -118,7 +146,12 @@ connection at all**:
 1. **Launcher overlay** — Home tab → `Test WebView (no server)`. `MainActivity`
    adds the same `WebUI` overlay via `addContentView`, so the page floats on
    top of the launcher at ~88% × 80%; outside that rectangle the launcher still
-   receives touches. Long-press the button for the isolated fullscreen harness
+   receives touches. The page's `Touch-through` button demonstrates
+   `Web_SetInteractive(..., false)`: the panel stays visible on top while every
+   touch goes to the launcher underneath for 8 seconds (a real server can keep
+   it display-only as long as it wants). `Resize` demonstrates
+   `Web_SetBounds(...)`: the panel moves/resizes live without reloading the
+   page. Long-press the button for the isolated fullscreen harness
    (`WebViewTestActivity`).
 2. **In-game chat command** — typing `/webtest` in the client toggles the
    same page from `ClientCmds.cpp`; useful once the game activity is running.
@@ -150,7 +183,9 @@ GL texture (CEF/Ultralight-style), not a system WebView.
 
 For regular screen-space UI (menus, shop, dialogs, HUD panels) the overlay is
 the intended model, and it does not cover the screen unless the server asks for
-`x=0, y=0, w=1, h=1`.
+`x=0, y=0, w=1, h=1`. Interactive views only capture touches inside their
+rectangle; display-only views (`interactive = false`) capture none at all, so
+the player can keep playing while the page is visible on top.
 
 ## 6. Performance notes
 

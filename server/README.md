@@ -70,6 +70,8 @@ public OnWebClosed(playerid, viewid)
    | `/webtest` | Shows the demo page: `+1` counter, `Ping`, `Info`, `Close` |
    | `/webping` | Sends a server → page event (`pong`) |
    | `/webclose` | Destroys the page |
+   | `/webpass` | Toggles display-only mode: the page stays visible on top but all touches reach the game behind it |
+   | `/webresize` | Moves/resizes the page live (3 preset rectangles), without reloading the HTML |
 
    Pressing `+1` in the page fires `OnWebEvent("inc")`; the server increments a
    per-player counter and replies via `Web_Send`, so the round-trip is visible
@@ -89,6 +91,8 @@ the device resolution.
 | `Web_Destroy(playerid, viewid)` | Destroys the view and frees its WebView content. |
 | `Web_DestroyAll(playerid)` | Destroys the current view. |
 | `Web_Show(playerid, viewid, bool:show)` | Shows/hides without reloading. |
+| `Web_SetBounds(playerid, viewid, Float:x, Float:y, Float:w, Float:h)` | Moves/resizes an existing view live; HTML/JS state is preserved. |
+| `Web_SetInteractive(playerid, viewid, bool:interactive)` | Runtime touch mode. `false` = display-only overlay: visible on top, but touches (even inside its rect) pass through to the game. |
 | `Web_Execute(playerid, viewid, const js[])` | Runs arbitrary JS in the page (e.g. update a value). |
 | `Web_Send(playerid, viewid, const event[], const payload[])` | Dispatches an event to `alynweb.on(event, cb)`. |
 | `Web_Pause(playerid, bool:paused)` | Pauses/resumes WebView timers and rendering. |
