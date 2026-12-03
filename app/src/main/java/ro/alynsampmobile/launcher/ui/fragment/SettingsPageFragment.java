@@ -40,8 +40,12 @@ public class SettingsPageFragment extends Fragment {
     private static final String[] RENDER_SCALE_LABELS = {
             "Very low (50%)", "Performance (66%)", "Balanced (75%)", "High (85%)", "Native (100%)"
     };
+    private static final int[] GRAPHICS_MODE_VALUES = {0, 1};
+    private static final String[] GRAPHICS_MODE_LABELS = {
+            "Full", "Potato (max FPS)"
+    };
 
-    private MaterialAutoCompleteTextView samp_version, game_version, render_scale;
+    private MaterialAutoCompleteTextView samp_version, game_version, render_scale, graphics_mode;
     private Switch voice, timestamp, fullscreen, displayfps, systemkeyboard, cleo, aml, monet, modloader, modify_files;
     private MaterialButton data_full, data_lite, restore_button;
     private MaterialButton chat_minus, chat_strings, chat_plus;
@@ -88,6 +92,13 @@ public class SettingsPageFragment extends Fragment {
                         "Resolution used to render the game. Lower values give a large FPS boost on weak GPUs "
                                 + "(Helio P35, PowerVR GE8320, ...) at the cost of a softer image, including "
                                 + "the HUD and chat. Changes apply the next time you join a server."));
+
+        view.findViewById(R.id.graphicsmodeIcon).setOnClickListener(v ->
+                showOptionInfo("Graphics Mode",
+                        "Full keeps all game effects. Potato disables heavy effects (heat haze, radiosity, "
+                                + "particles, reflections, shadows, clouds, coronas) and uses aggressive object "
+                                + "culling with a much shorter draw distance for maximum FPS. Recommended together "
+                                + "with Render Scale 50%. Changes apply the next time you join a server."));
 
         view.findViewById(R.id.fullscreenmodeIcon).setOnClickListener(v ->
                 showOptionInfo("Fullscreen Mode", "Force the app to be in full screen."));
@@ -137,6 +148,7 @@ public class SettingsPageFragment extends Fragment {
         samp_version = view.findViewById(R.id.samp_version);
         game_version = view.findViewById(R.id.game_version);
         render_scale = view.findViewById(R.id.render_scale);
+        graphics_mode = view.findViewById(R.id.graphics_mode);
         game_version_layout = view.findViewById(R.id.game_version_layout);
         voice = view.findViewById(R.id.voice_switch);
         timestamp = view.findViewById(R.id.timestamp_switch);
@@ -173,6 +185,10 @@ public class SettingsPageFragment extends Fragment {
         ArrayAdapter<String> renderScaleAdapter = new ArrayAdapter<>(requireContext(), R.layout.layout_setting_version, RENDER_SCALE_LABELS);
         render_scale.setAdapter(renderScaleAdapter);
         render_scale.setOnItemClickListener((adapterView, v, i, l) -> savePreference("render_scale", RENDER_SCALE_VALUES[i]));
+
+        ArrayAdapter<String> graphicsModeAdapter = new ArrayAdapter<>(requireContext(), R.layout.layout_setting_version, GRAPHICS_MODE_LABELS);
+        graphics_mode.setAdapter(graphicsModeAdapter);
+        graphics_mode.setOnItemClickListener((adapterView, v, i, l) -> savePreference("graphics_mode", GRAPHICS_MODE_VALUES[i]));
 
         /*String[] gameItems = {"New", "Old"};
         ArrayAdapter<String> selectGameAdapter = new ArrayAdapter<>(requireContext(), R.layout.layout_setting_version, gameItems);
@@ -348,6 +364,8 @@ public class SettingsPageFragment extends Fragment {
 
         render_scale.setText(renderScaleLabel(settings_prefs.getInt("render_scale", 100)), false);
 
+        graphics_mode.setText(graphicsModeLabel(settings_prefs.getInt("graphics_mode", 0)), false);
+
         fontsize.setText(String.valueOf(settings_prefs.getFloat("font_size", 26.0f)));
     }
 
@@ -364,6 +382,10 @@ public class SettingsPageFragment extends Fragment {
         }
 
         return RENDER_SCALE_LABELS[best];
+    }
+
+    private String graphicsModeLabel(int mode) {
+        return mode == 1 ? GRAPHICS_MODE_LABELS[1] : GRAPHICS_MODE_LABELS[0];
     }
 
     private void savePreference(String key, Object value) {

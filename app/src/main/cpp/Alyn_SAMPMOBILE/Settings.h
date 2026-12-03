@@ -37,6 +37,8 @@ public:
 	static bool voice() { return m_voice; }
 	static bool displayfps() { return m_displayfps; }
 	static int fpslimit() { return m_fpslimit; }
+	static int graphicsmode() { return m_graphicsmode; }
+	static bool potato() { return m_graphicsmode == 1; }
 	static int chatstrings() { return m_chatstrings; }
 	static float fontsize() { return m_fontsize; }
 	static ImVec2 chatpos() { return m_chatpos; }
@@ -60,6 +62,7 @@ private:
 	static bool m_voice;
 	static bool m_displayfps;
 	static int m_fpslimit;
+	static int m_graphicsmode;
 	static int m_chatstrings;
 	static float m_fontsize;
 	static ImVec2 m_chatpos;

@@ -599,6 +599,15 @@ DECL_HOOK(void, CRenderer_RenderEverythingBarRoads)
 	}
 }
 
+DECL_HOOK(void, CRenderer_PreRender)
+{
+	// Enforce potato culling before the render list is built, and again after
+	// the original call in case the engine recalculated the values.
+	Patches::applyPotatoRuntime();
+	CRenderer_PreRender();
+	Patches::applyPotatoRuntime();
+}
+
 DECL_HOOK(void, CWorld_ProcessPedsAfterPreRender)
 {
 	CWorld_ProcessPedsAfterPreRender();
@@ -928,6 +937,12 @@ void Hooks::install()
 
 	// render objects 3000+- pos
 	HOOK("_ZN9CRenderer24RenderEverythingBarRoadsEv", CRenderer_RenderEverythingBarRoads);
+
+	// potato graphics mode: enforce aggressive culling every frame
+	if (Settings::potato()) {
+		spdlog::info("Potato graphics mode enabled: installing CRenderer::PreRender hook");
+		HOOK("_ZN9CRenderer9PreRenderEv", CRenderer_PreRender);
+	}
 
 	// attched objects
 	HOOK("_ZN6CWorld25ProcessPedsAfterPreRenderEv", CWorld_ProcessPedsAfterPreRender);

@@ -138,6 +138,11 @@ void Patches::apply()
 	// RwCameraEndUpdate (for Idle hook)
 	Memory::nop(g_saSym->Abs<uintptr_t>(addr::RwCameraEndUpdate_patch), 2);
 
+	// Potato graphics mode: heavy effects off + aggressive culling
+	if (Settings::potato()) {
+		applyPotato();
+	}
+
 	if (Client::offlineMode()) {
 		return;
 	}
@@ -290,6 +295,151 @@ void Patches::apply()
 
 	// Disable in-game radio
 	Memory::ret(g_saSym->GetSymbol<uintptr_t>("_ZN20CAERadioTrackManager7ServiceEi"));
+}
+
+// ---------------------------------------------------------------------------
+// Potato graphics mode (maximum FPS)
+// ---------------------------------------------------------------------------
+
+namespace {
+
+struct PotatoRefs {
+	// runtime-enforced values
+	float* farClipPlane;
+	float* farClipZ;
+	float* lodDistScale;
+	float* lowLodDistScale;
+	float* lodDistance;
+	int* desiredVehicles;
+	float* envMapMult;
+	uint8_t* disablePostFx;
+	uint8_t* heatHaze;
+	uint8_t* radiosity;
+	uint8_t* rainEnable;
+	float* cloudDensity;
+
+	// one-shot scaled visibility distances
+	float* vis_vehicleLod0RenderMultiPassDist;
+	float* vis_vehicleLod0Dist;
+	float* vis_vehicleLod1Dist;
+	float* vis_bigVehicleLod0Dist;
+	float* vis_pedLodDist;
+	float* vis_pedFadeDist;
+	float* vis_cullCompsDist;
+	float* vis_cullBigCompsDist;
+};
+
+PotatoRefs& potatoRefs()
+{
+	static PotatoRefs refs = {
+		g_saSym->GetSymbol<float*>("_ZN9CRenderer16ms_fFarClipPlaneE"),
+		g_saSym->GetSymbol<float*>("_ZN5CDraw12ms_fFarClipZE"),
+		g_saSym->GetSymbol<float*>("_ZN9CRenderer15ms_lodDistScaleE"),
+		g_saSym->GetSymbol<float*>("_ZN9CRenderer18ms_lowLodDistScaleE"),
+		g_saSym->GetSymbol<float*>("_ZN5CDraw15ms_fLODDistanceE"),
+		g_saSym->GetSymbol<int*>("_ZN10CStreaming24desiredNumVehiclesLoadedE"),
+		g_saSym->GetSymbol<float*>("_ZN24CCustomCarEnvMapPipeline20m_EnvMapLightingMultE"),
+		g_saSym->GetSymbol<uint8_t*>("_ZN12CPostEffects23m_bDisableAllPostEffectE"),
+		g_saSym->GetSymbol<uint8_t*>("_ZN12CPostEffects13m_bHeatHazeFXE"),
+		g_saSym->GetSymbol<uint8_t*>("_ZN12CPostEffects12m_bRadiosityE"),
+		g_saSym->GetSymbol<uint8_t*>("_ZN12CPostEffects13m_bRainEnableE"),
+		g_saSym->GetSymbol<float*>("_ZN7CClouds25m_fVolumetricCloudDensityE"),
+		g_saSym->GetSymbol<float*>("_ZN18CVisibilityPlugins33ms_vehicleLod0RenderMultiPassDistE"),
+		g_saSym->GetSymbol<float*>("_ZN18CVisibilityPlugins18ms_vehicleLod0DistE"),
+		g_saSym->GetSymbol<float*>("_ZN18CVisibilityPlugins18ms_vehicleLod1DistE"),
+		g_saSym->GetSymbol<float*>("_ZN18CVisibilityPlugins21ms_bigVehicleLod0DistE"),
+		g_saSym->GetSymbol<float*>("_ZN18CVisibilityPlugins13ms_pedLodDistE"),
+		g_saSym->GetSymbol<float*>("_ZN18CVisibilityPlugins14ms_pedFadeDistE"),
+		g_saSym->GetSymbol<float*>("_ZN18CVisibilityPlugins16ms_cullCompsDistE"),
+		g_saSym->GetSymbol<float*>("_ZN18CVisibilityPlugins19ms_cullBigCompsDistE")
+	};
+	return refs;
+}
+
+void retSymbol(const char* name)
+{
+	uintptr_t addr = g_saSym->GetSymbol<uintptr_t>(name);
+	if (addr) {
+		Memory::ret(addr);
+	}
+	else {
+		spdlog::warn("Potato: symbol not found, skipping: {}", name);
+	}
+}
+
+} // namespace
+
+void Patches::applyPotato()
+{
+	spdlog::info("Applying Potato graphics mode patches...");
+
+	// post processing / weather visuals
+	retSymbol("_ZN8CWeather17RenderRainStreaksEv");
+	retSymbol("_ZN8CCoronas6RenderEv");
+	retSymbol("_ZN13CBrightLights6RenderEv");
+	retSymbol("_ZN7CClouds22VolumetricCloudsRenderEv");
+	retSymbol("_ZN7CClouds15MovingFogRenderEv");
+	retSymbol("_ZN10CSpecialFX11Render2DFXsEv");
+
+	// particles: no update, no render, no creation
+	retSymbol("_ZN11FxManager_c6RenderEP8RwCamerah");
+	retSymbol("_ZN11FxManager_c6UpdateEP8RwCameraf");
+	retSymbol("_ZN11FxEmitter_c15CreateParticlesEff");
+
+	// reflections: mirrors, glass, sun, vehicle env-map + reflection list
+	retSymbol("_ZN8CMirrors17RenderReflectionsEv");
+	retSymbol("_ZN8CCoronas19RenderSunReflectionEv");
+	retSymbol("_ZN6CGlass21RenderReflectionPolysEv");
+	retSymbol("_ZN9CRenderer23ConstructReflectionListEv");
+
+	// shadows: no rendering, no storing
+	retSymbol("_ZN8CShadows19RenderStoredShadowsEb");
+	retSymbol("_ZN8CShadows19RenderStaticShadowsEb");
+	retSymbol("_ZN8CShadows24RenderExtraPlayerShadowsEv");
+	retSymbol("_ZN8CShadows23StoreShadowToBeRenderedEhP7CVectorffffshhh");
+	retSymbol("_ZN8CShadows19StoreRealTimeShadowEP9CPhysicalffffff");
+	retSymbol("_ZN8CShadows19StoreCarLightShadowEP8CVehicleiP9RwTextureP7CVectorffffhhhf");
+
+	spdlog::info("Potato graphics mode patches applied.");
+}
+
+void Patches::applyPotatoRuntime()
+{
+	PotatoRefs& refs = potatoRefs();
+
+	// aggressive culling: clamped every frame because the engine recalculates them
+	if (refs.farClipPlane) *refs.farClipPlane = 110.0f;
+	if (refs.farClipZ) *refs.farClipZ = 110.0f;
+	if (refs.lodDistScale) *refs.lodDistScale = 0.5f;
+	if (refs.lowLodDistScale) *refs.lowLodDistScale = 0.4f;
+	if (refs.lodDistance) *refs.lodDistance = 70.0f;
+	if (refs.desiredVehicles) *refs.desiredVehicles = 2;
+
+	// heavy effects: keep them off even if the engine resets them
+	if (refs.envMapMult) *refs.envMapMult = 0.0f;
+	if (refs.disablePostFx) *refs.disablePostFx = 1;
+	if (refs.heatHaze) *refs.heatHaze = 0;
+	if (refs.radiosity) *refs.radiosity = 0;
+	if (refs.rainEnable) *refs.rainEnable = 0;
+	if (refs.cloudDensity) *refs.cloudDensity = 0.0f;
+
+	// visibility distances are only scaled once (they keep their value).
+	// guarded so an uninitialized (zero) distance never stays zero.
+	static bool distancesScaled = false;
+	if (!distancesScaled) {
+		distancesScaled = true;
+
+		if (refs.vis_vehicleLod0RenderMultiPassDist && *refs.vis_vehicleLod0RenderMultiPassDist > 0.5f) *refs.vis_vehicleLod0RenderMultiPassDist *= 0.5f;
+		if (refs.vis_vehicleLod0Dist && *refs.vis_vehicleLod0Dist > 0.5f) *refs.vis_vehicleLod0Dist *= 0.5f;
+		if (refs.vis_vehicleLod1Dist && *refs.vis_vehicleLod1Dist > 0.5f) *refs.vis_vehicleLod1Dist *= 0.5f;
+		if (refs.vis_bigVehicleLod0Dist && *refs.vis_bigVehicleLod0Dist > 0.5f) *refs.vis_bigVehicleLod0Dist *= 0.5f;
+		if (refs.vis_pedLodDist && *refs.vis_pedLodDist > 0.5f) *refs.vis_pedLodDist *= 0.5f;
+		if (refs.vis_pedFadeDist && *refs.vis_pedFadeDist > 0.5f) *refs.vis_pedFadeDist *= 0.5f;
+		if (refs.vis_cullCompsDist && *refs.vis_cullCompsDist > 0.5f) *refs.vis_cullCompsDist *= 0.5f;
+		if (refs.vis_cullBigCompsDist && *refs.vis_cullBigCompsDist > 0.5f) *refs.vis_cullBigCompsDist *= 0.5f;
+
+		spdlog::info("Potato: visibility distances scaled.");
+	}
 }
 
 void InstallVehicleEngineLightPatches()

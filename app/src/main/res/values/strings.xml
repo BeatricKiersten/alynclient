@@ -71,4 +71,5 @@
     <string name="none">none</string>
     <string name="_0_mb_0_mb">0 MB / 0 MB</string>
     <string name="render_scale">Render Scale</string>
+    <string name="graphics_mode">Graphics Mode</string>
 </resources>

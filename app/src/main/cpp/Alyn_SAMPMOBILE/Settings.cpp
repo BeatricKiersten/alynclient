@@ -21,6 +21,7 @@ bool Settings::m_fastconnect = false;
 bool Settings::m_voice = false;
 bool Settings::m_displayfps = false;
 int Settings::m_fpslimit = 60;
+int Settings::m_graphicsmode = 0;
 int Settings::m_chatstrings = 5;
 float Settings::m_fontsize = 26.0f;
 ImVec2 Settings::m_chatpos = ImVec2(100.0f, 10.0f);
@@ -69,6 +70,18 @@ void Settings::initialize()
 	m_voice = settings_json["client"]["settings"]["voice_chat"].GetBool();
 	m_displayfps = settings_json["client"]["settings"]["display_fps"].GetBool();
 	m_fpslimit = settings_json["client"]["settings"]["fps_limit"].GetInt();
+
+	// graphics_mode may be missing on older settings.json files (0 = Full, 1 = Potato)
+	{
+		const rapidjson::Value& settingsNode = settings_json["client"]["settings"];
+		m_graphicsmode = (settingsNode.HasMember("graphics_mode") && settingsNode["graphics_mode"].IsInt())
+			? settingsNode["graphics_mode"].GetInt()
+			: 0;
+		if (m_graphicsmode != 0 && m_graphicsmode != 1) {
+			m_graphicsmode = 0;
+		}
+	}
+
 	m_chatstrings = settings_json["client"]["settings"]["chat_strings"].GetInt();
 	m_fontsize = settings_json["client"]["settings"]["font_size"].GetFloat();
 	m_chatpos.x = settings_json["client"]["settings"]["chat_posx"].GetInt();
@@ -89,6 +102,7 @@ void Settings::initialize()
 	spdlog::info("voice_chat {}", m_voice);
 	spdlog::info("display_fps {}", m_displayfps);
 	spdlog::info("fps_limit {}", m_fpslimit);
+	spdlog::info("graphics_mode {}", m_graphicsmode);
 	spdlog::info("chat_strings {}", m_chatstrings);
 	spdlog::info("font_size {}", m_fontsize);
 	spdlog::info("chat_pos {} {}", m_chatpos.x, m_chatpos.y);
