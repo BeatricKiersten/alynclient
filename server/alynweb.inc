@@ -174,8 +174,11 @@ ICustomRPC:209(playerid, BitStream:bs)
 
     if (opcode == ALYNWEB_C2S_EVENT)
     {
-        new event[64];
-        new payload[ALYNWEB_MAX_PAYLOAD];
+        // Buffers are static: a 8 KB payload array on the stack overflows the
+        // default 16 KB AMX stack (payload[ALYNWEB_MAX_PAYLOAD] = 32 KB).
+        // SA-MP is single-threaded, so reuse is safe.
+        static event[64];
+        static payload[ALYNWEB_MAX_PAYLOAD];
 
         BS_ReadUint8(bs, length);
         if (length > sizeof(event) - 1) length = sizeof(event) - 1;

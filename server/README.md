@@ -160,13 +160,38 @@ matching Pawn.RakNet's `BS_WriteString8/32`.
 - If several scripts/filesystems send to the same view, keep one owner of each
   `viewid` to avoid races.
 
-## 7. Roadmap
+## 7. Testing
+
+[`examples/rpctest.pwn`](examples/rpctest.pwn) is a filterscript that exercises
+the include without an Android device. It builds the exact C2S wire format from
+`WebRPC.cpp` and dispatches it through the registered handler.
+
+```text
+[19:10:41] [rpctest] filterscript loaded
+[19:10:41] [rpctest] OnWebEvent: player=0 view=77 event='ping' payload='{"t":12345}'
+[19:10:41] [rpctest] dispatch EVENT -> 1
+[19:10:41] [rpctest] OnWebClosed: player=0 view=77
+[19:10:41] [rpctest] dispatch CLOSED -> 1
+```
+
+Why not `PR_EmulateIncomingRPC`? On Pawn.RakNet 1.6.0 (`0.3.7` branch) that
+native looks the id up in its table of **original** SA-MP RPC handlers and
+throws `Invalid rpcid` for custom ids such as 209. Custom RPCs are dispatched
+through the public registered by `PR_RegHandler` — for `ICustomRPC:209` that
+public is named `pr_icr_209`, which is what the test calls.
+
+Compile flags: the examples work with the usual
+`-d3 -;+ -(+ -Z+`. **YSI-based gamemodes must not use `-;+`** (YSI requires
+semicolons, and the flag causes duplicate `y_hooks` symbols); use the server's
+`-r -w203` instead. `alynweb.inc` itself is flag-agnostic.
+
+## 8. Roadmap
 
 - [ ] Dedicated native server plugin (no Pawn.RakNet dependency)
 - [ ] Multiple simultaneous views per player
 - [ ] Binary asset transfer (images/fonts) over the same channel
 - [ ] JavaScript API typings (`alynweb.d.ts`)
 
-## 8. License
+## 9. License
 
 GPL-3.0, same as the Alyn client project.
