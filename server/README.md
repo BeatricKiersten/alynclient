@@ -63,6 +63,21 @@ public OnWebClosed(playerid, viewid)
 5. Compile and load — see [`examples/webtest.pwn`](examples/webtest.pwn) for a
    complete filterscript (`filterscripts webtest` in `server.cfg`).
 
+   The example filterscript adds in-game commands:
+
+   | Command | What it does |
+   |---|---|
+   | `/webtest` | Shows the demo page: `+1` counter, `Ping`, `Info`, `Close` |
+   | `/webping` | Sends a server → page event (`pong`) |
+   | `/webclose` | Destroys the page |
+
+   Pressing `+1` in the page fires `OnWebEvent("inc")`; the server increments a
+   per-player counter and replies via `Web_Send`, so the round-trip is visible
+   in the page without touching the gamemode.
+
+   > Example filterscripts must define `FILTERSCRIPT` before including
+   > Pawn.RakNet, otherwise the plugin logs a warning at load.
+
 ## 3. API
 
 All coordinates are **normalized** to the screen (`0.0`–`1.0`), independent of

@@ -5,15 +5,21 @@
  *   - Pawn.RakNet plugin + include (https://github.com/katursis/Pawn.RakNet)
  *   - alynweb.inc from this repository (copy to pawno/include/)
  *
- * Build:  pawncc webtest.pwn -o webtest.amx
+ * Build:  pawncc webtest.pwn -o webtest.amx -i../pawno/include
  * Load:   filterscripts webtest  (in server.cfg)
  *
- * Demo:
- *   - on spawn, a server-driven HTML panel is created for the player
- *   - pressing "ping" in the page fires OnWebEvent("ping") -> server replies "pong"
- *   - pressing "info" fires OnWebEvent("info") -> server demonstrates Web_Execute()
- *   - pressing "close" fires OnWebClosed -> the view is destroyed server-side
+ * In-game commands:
+ *   /webtest   show the demo page (counter + ping + close)
+ *   /webping   send a server -> page event ("pong")
+ *   /webclose  destroy the page
+ *
+ * Page -> server events handled in OnWebEvent:
+ *   inc   +1 counter, server replies with "count"
+ *   ping  server replies with "pong"
+ *   info  server demonstrates Web_Execute() (runs JS directly)
  */
+
+#define FILTERSCRIPT
 
 #include <a_samp>
 #include <Pawn.RakNet>
@@ -21,11 +27,37 @@
 
 #define WEBTEST_VIEW_ID     (1)
 
-static const g_WebTestHtml[] = "<div style='font-family:Segoe UI,Arial,sans-serif;font-size:14px;color:#eee;'><div style='background:rgba(0,20,40,0.92);border:1px solid #00e0ff;border-radius:10px;padding:16px;max-width:360px;margin:40px auto;'><h3 style='color:#00e0ff;margin:0 0 8px 0;letter-spacing:2px;'>ALYNWEB</h3><p style='color:#9ab;margin:0 0 12px 0;'>Server-driven UI test. Press a button.</p><button onclick=\"alynweb.emit('ping',{t:Date.now()})\">Ping</button> <button onclick=\"alynweb.emit('info',{})\">Info</button> <button onclick=\"alynweb.close()\">Close</button><p id='out' style='color:#7dffb2;min-height:18px;'></p></div></div><script>alynweb.on('pong',function(p){document.getElementById('out').textContent='pong '+p;});alynweb.on('server',function(p){document.getElementById('out').textContent=p;});</script>";
+static g_WebCount[MAX_PLAYERS];
+static g_WebTestHtml[3072];
+
+static BuildWebTestHtml()
+{
+    g_WebTestHtml[0] = '\0';
+
+    strcat(g_WebTestHtml, "<div style='font-family:Segoe UI,Arial,sans-serif;font-size:14px;color:#eee;'>");
+    strcat(g_WebTestHtml, "<div style='background:rgba(0,20,40,0.92);border:1px solid #00e0ff;border-radius:10px;");
+    strcat(g_WebTestHtml, "padding:16px;max-width:360px;margin:24px auto;'>");
+    strcat(g_WebTestHtml, "<h3 style='color:#00e0ff;margin:0 0 8px 0;letter-spacing:2px;'>ALYNWEB</h3>");
+    strcat(g_WebTestHtml, "<p style='color:#9ab;margin:0 0 12px 0;'>Server-driven UI test. Press a button.</p>");
+    strcat(g_WebTestHtml, "<button onclick=\"alynweb.emit('inc',{})\">+1</button> ");
+    strcat(g_WebTestHtml, "<button onclick=\"alynweb.emit('ping',{t:Date.now()})\">Ping</button> ");
+    strcat(g_WebTestHtml, "<button onclick=\"alynweb.emit('info',{})\">Info</button> ");
+    strcat(g_WebTestHtml, "<button onclick=\"alynweb.close()\">Close</button>");
+    strcat(g_WebTestHtml, "<p id='out' style='color:#7dffb2;min-height:18px;margin:12px 0 0 0;'>count: 0</p>");
+    strcat(g_WebTestHtml, "</div></div>");
+    strcat(g_WebTestHtml, "<script>");
+    strcat(g_WebTestHtml, "alynweb.on('count',function(p){document.getElementById('out').textContent='count: '+p;});");
+    strcat(g_WebTestHtml, "alynweb.on('pong',function(p){document.getElementById('out').textContent='pong '+p;});");
+    strcat(g_WebTestHtml, "alynweb.on('server',function(p){document.getElementById('out').textContent=p;});");
+    strcat(g_WebTestHtml, "</script>");
+}
 
 public OnFilterScriptInit()
 {
+    BuildWebTestHtml();
+
     print("\n-- AlynWeb webtest filterscript loaded --");
+    print("-- in game: /webtest  /webping  /webclose --");
     return 1;
 }
 
@@ -42,17 +74,55 @@ public OnFilterScriptExit()
     return 1;
 }
 
+public OnPlayerConnect(playerid)
+{
+    g_WebCount[playerid] = 0;
+    return 1;
+}
+
 public OnPlayerSpawn(playerid)
 {
-    // centered half-screen interactive panel
-    Web_Create(playerid, WEBTEST_VIEW_ID, g_WebTestHtml, 0.25, 0.25, 0.5, 0.5, true);
-    Web_Send(playerid, WEBTEST_VIEW_ID, "server", "Hello from the SA-MP server!");
+    SendClientMessage(playerid, 0x00E0FFFF, "[AlynWeb] type /webtest to open the demo page.");
     return 1;
+}
+
+public OnPlayerCommandText(playerid, cmdtext[])
+{
+    if (!strcmp(cmdtext, "/webtest", true))
+    {
+        g_WebCount[playerid] = 0;
+
+        // centered 70% x 60% interactive panel
+        Web_Create(playerid, WEBTEST_VIEW_ID, g_WebTestHtml, 0.15, 0.2, 0.7, 0.6, true);
+        Web_Send(playerid, WEBTEST_VIEW_ID, "count", "0");
+
+        printf("[webtest] player %d opened the demo view", playerid);
+        SendClientMessage(playerid, 0x00E0FFFF, "[AlynWeb] /webtest: view created. /webclose to close.");
+        return 1;
+    }
+    else if (!strcmp(cmdtext, "/webping", true))
+    {
+        new reply[64];
+        format(reply, sizeof(reply), "%d ms", GetTickCount());
+        Web_Send(playerid, WEBTEST_VIEW_ID, "pong", reply);
+
+        SendClientMessage(playerid, 0x00E0FFFF, "[AlynWeb] /webping: event sent.");
+        return 1;
+    }
+    else if (!strcmp(cmdtext, "/webclose", true))
+    {
+        Web_Destroy(playerid, WEBTEST_VIEW_ID);
+        printf("[webtest] player %d closed the demo view", playerid);
+        SendClientMessage(playerid, 0x00E0FFFF, "[AlynWeb] /webclose: view destroyed.");
+        return 1;
+    }
+
+    return 0; // not our command
 }
 
 public OnPlayerDisconnect(playerid, reason)
 {
-    // the client destroys its views on disconnect anyway; nothing to do here
+    g_WebCount[playerid] = 0;
     return 1;
 }
 
@@ -60,7 +130,15 @@ public OnWebEvent(playerid, viewid, const event[], const payload[])
 {
     printf("[webtest] player %d view %d event '%s' payload '%s'", playerid, viewid, event, payload);
 
-    if (!strcmp(event, "ping"))
+    if (!strcmp(event, "inc"))
+    {
+        g_WebCount[playerid]++;
+
+        new reply[16];
+        format(reply, sizeof(reply), "%d", g_WebCount[playerid]);
+        Web_Send(playerid, viewid, "count", reply);
+    }
+    else if (!strcmp(event, "ping"))
     {
         // answer the JS handler registered with alynweb.on('pong', ...)
         new reply[64];

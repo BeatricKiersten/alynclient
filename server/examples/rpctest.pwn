@@ -16,6 +16,8 @@
  *   [rpctest] OnWebClosed: player=0 view=77
  */
 
+#define FILTERSCRIPT
+
 #include <a_samp>
 #include <Pawn.RakNet>
 #include <alynweb>
