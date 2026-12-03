@@ -40,6 +40,7 @@ import okhttp3.Callback;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.Response;
+import ro.alynsampmobile.launcher.BuildConfig;
 import ro.alynsampmobile.launcher.ui.adapter.PreviewAdapter;
 import ro.alynsampmobile.launcher.ui.fragment.SupportPageFragment;
 
@@ -69,32 +70,10 @@ public class Utils {
     public static GPUType GPU_TYPE = GPUType.NONE;
 
     public static boolean appStatus() {
-        ExecutorService executor = Executors.newSingleThreadExecutor();
-        Future<Boolean> future = executor.submit(() -> {
-            try {
-                String out = getStringOutputByURL(update);
-                JSONObject json = new JSONObject(out);
-                return json.getBoolean("app_status");
-            } catch (IOException | JSONException e) {
-                System.out.println("Failed to get app status: " + e.getMessage());
-                return false;
-            }
-        });
-
-        boolean status = false;
-        try {
-            // Wait for the completion of the thread and get the result.
-            // You might want to specify a timeout to avoid waiting indefinitely.
-            status = future.get(); // You can add a timeout here if necessary
-        } catch (InterruptedException | ExecutionException e) {
-            System.out.println("2Failed to get app status: " + e.getMessage());
-            Thread.currentThread().interrupt(); // Restore interrupted status
-        } finally {
-            executor.shutdown();
-        }
-
-        System.out.println("App server status: " + status);
-        return status;
+        // The app/update server (alynsampmobile.pro) has been retired.
+        // Call sites use this as a "may the launcher proceed?" gate, so report
+        // healthy instead of blocking the UI thread on a dead endpoint.
+        return true;
     }
 
     public static void showAppStatusWarning(Activity activity) {
@@ -130,38 +109,9 @@ public class Utils {
     }
 
     public static boolean isTester(Context context) {
-        ExecutorService executor = Executors.newSingleThreadExecutor();
-        Future<Boolean> result = executor.submit(() -> {
-            try {
-                String out = getStringOutputByURL(update);
-                JSONObject json = new JSONObject(out);
-                JSONArray testers = json.getJSONArray("app_testers");
-
-                String hwid = getHWID(context);
-                for (int i = 0; i < testers.length(); i++) {
-                    if (hwid.equals(xorDecrypt(testers.getString(i)))) {
-                        return true;
-                    }
-                }
-            } catch (IOException | JSONException e) {
-                e.printStackTrace();
-                return false;
-            }
-            return false;
-        });
-
-        try {
-            boolean isTester = result.get();  // This will block, which might not be ideal.
-            if (isTester) {
-                System.out.println("You are a tester!");
-            }
-            return isTester;
-        } catch (ExecutionException | InterruptedException e) {
-            e.printStackTrace();
-            return false;
-        } finally {
-            executor.shutdown();
-        }
+        // The tester list lived on the retired app server. Never block startup
+        // (this used to be a network call on the UI thread).
+        return false;
     }
 
     public static String getHWID(Context context) {
@@ -182,15 +132,10 @@ public class Utils {
     }
 
     public static String getChangelog() {
-        System.out.println("getChangelog");
-
-        try {
-            return getStringOutputByURL(changelog);
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
-
-        return null;
+        // No online changelog anymore; return immediately so the dialog does
+        // not freeze the UI thread on a dead request.
+        return "The app server has been retired, so the online changelog is no longer available.\n\n"
+                + "Client version: " + BuildConfig.VERSION_NAME;
     }
 
     public static void fetchPreviews(final PreviewCallback callback) {
@@ -516,34 +461,8 @@ public class Utils {
     }
 
     public static boolean isServerBanned(String host, String port) {
-        String address;
-        if (isHostIP(host)) {
-            address = getHostIP(host) + ":" + port;
-        } else {
-            address = host + ":" + port;
-        }
-
-        try {
-            String jsonString = getStringOutputByURL(bannedServersFileStr);
-            JSONObject json = new JSONObject(jsonString);
-            JSONArray serversArray = json.getJSONArray("banned_servers");
-
-            for (int i = 0; i < serversArray.length(); i++) {
-                JSONObject serverJson = serversArray.getJSONObject(i);
-                String bannedAddress = serverJson.getString("host") + ":" + serverJson.getString("port");
-                if (address.equals(bannedAddress)) {
-                    System.out.println("Server is banned: " + address);
-                    return true;
-                }
-                if (address.split(":")[0].equals(bannedAddress.split(":")[0])) { // check for host only too
-                    System.out.println("Server is banned: " + address);
-                    return true;
-                }
-            }
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
-
+        // The ban list lived on the retired app server. Fail open instead of
+        // blocking the connect flow on a dead endpoint.
         return false;
     }
 

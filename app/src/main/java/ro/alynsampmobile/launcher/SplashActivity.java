@@ -182,18 +182,21 @@ public class SplashActivity extends AppCompatActivity implements GLSurfaceView.R
             lite.setOnClickListener(v -> {
                 getSharedPreferences("samp_settings", Context.MODE_PRIVATE).edit().putString("files_type", "lite").apply();
                 dismissDialog();
-                new Handler().postDelayed(() -> bindService(new Intent(this, UpdateService.class), mConnection, Context.BIND_AUTO_CREATE), 2500);
+                // The update server is retired: skip the update check and go
+                // straight to the launcher. The delay keeps the GPU probe in
+                // onSurfaceCreated() (texture compression type) working.
+                new Handler().postDelayed(this::startMain, 2500);
             });
 
             full.setOnClickListener(v -> {
                 getSharedPreferences("samp_settings", Context.MODE_PRIVATE).edit().putString("files_type", "full").apply();
                 dismissDialog();
-                new Handler().postDelayed(() -> bindService(new Intent(this, UpdateService.class), mConnection, Context.BIND_AUTO_CREATE), 2500);
+                new Handler().postDelayed(this::startMain, 2500);
             });
 
             filesSelectionDialog.show();
         } else {
-            new Handler().postDelayed(() -> bindService(new Intent(this, UpdateService.class), mConnection, Context.BIND_AUTO_CREATE), 2500);
+            new Handler().postDelayed(this::startMain, 2500);
         }
     }
 
