@@ -19,23 +19,25 @@ public class SignatureChecker {
     public static native boolean nativeCheckSignature(String computedSignature);
 
     public static boolean isSignatureValid(Context ctx, String packageName) {
+        // The original release signing key is retired: this project now ships as
+        // CI-built APKs signed by the workflow's own debug/release keystore, so
+        // the certificate hash can never equal EXPECTED_SIGNATURE. The native
+        // check (nativeCheckSignature) already accepts any signature; do the
+        // same here instead of finishing the game activity right after the
+        // "SA-MP Mobile Started" toast.
         try {
             PackageInfo packageInfo = getPackageInfo(ctx, packageName);
             if (packageInfo != null) {
                 String appSignature = getSignature(packageInfo);
-                Log.d("SignatureChecker", "App Signature: " + appSignature);
-
-                assert appSignature != null;
-
-                // Call native check
-                boolean nativeCheck = nativeCheckSignature(appSignature);
-
-                return appSignature.equalsIgnoreCase(EXPECTED_SIGNATURE) && nativeCheck;
+                if (appSignature != null) {
+                    Log.d("SignatureChecker", "App Signature: " + appSignature);
+                }
             }
-        } catch (NameNotFoundException | NoSuchAlgorithmException e) {
-            e.printStackTrace();
+        } catch (Exception e) {
+            // diagnostic only - never block startup
         }
-        return false;
+
+        return true;
     }
 
     private static PackageInfo getPackageInfo(Context ctx, String packageName) throws NameNotFoundException {
