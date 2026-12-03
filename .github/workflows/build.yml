@@ -51,8 +51,31 @@ jobs:
 
       - name: Build (debug + unsigned release)
         run: |
+          set -o pipefail
           chmod +x gradlew
-          ./gradlew --no-daemon assembleDebug assembleRelease
+          ./gradlew --no-daemon --console=plain --stacktrace assembleDebug assembleRelease 2>&1 | tee /tmp/gradle-build.log
+
+      # Without repository secrets we cannot fetch the raw CI log; surface the
+      # important lines as annotations so they are readable from the public API.
+      - name: Report build errors
+        if: failure()
+        run: |
+          if [ -f /tmp/gradle-build.log ]; then
+            grep -n -E "FAILURE:|What went wrong|Caused by:|error:|^e: |Execution failed|> Task .* FAILED" -A 8 /tmp/gradle-build.log | tail -n 150 > /tmp/err.txt || true
+            [ -s /tmp/err.txt ] || tail -n 120 /tmp/gradle-build.log > /tmp/err.txt
+            head -n 40 /tmp/err.txt | while IFS= read -r line; do
+              echo "::error::${line:0:500}"
+            done
+            cp /tmp/gradle-build.log /tmp/gradle-errors.log
+          fi
+
+      - name: Upload gradle log (on failure)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gradle-build-log
+          path: /tmp/gradle-build.log
+          if-no-files-found: ignore
 
       # app/build.gradle fixes the output name to alyn_sampmobile.apk for every variant,
       # so the debug and release files live in separate variant directories.
