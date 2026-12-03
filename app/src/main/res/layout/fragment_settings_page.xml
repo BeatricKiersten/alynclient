@@ -344,6 +344,56 @@
                     </com.google.android.material.textfield.TextInputLayout>
                 </RelativeLayout>
 
+                <!-- FPS Limit -->
+                <RelativeLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="@dimen/_50sdp"
+                    android:paddingVertical="@dimen/_10sdp">
+
+                    <ImageView
+                        android:id="@+id/fpslimitIcon"
+                        android:layout_width="@dimen/_30sdp"
+                        android:layout_height="@dimen/_30sdp"
+                        android:background="@drawable/round_back_security"
+                        android:contentDescription="@string/todo"
+                        android:padding="@dimen/_10sdp"
+                        android:src="@drawable/security_icon" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_centerVertical="true"
+                        android:layout_marginStart="@dimen/_15sdp"
+                        android:layout_toEndOf="@+id/fpslimitIcon"
+                        android:text="@string/fps_limit"
+                        android:textColor="#FFFFFF"
+                        android:textStyle="bold"
+                        tools:ignore="RelativeOverlap" />
+
+                    <com.google.android.material.textfield.TextInputLayout
+                        android:id="@+id/fpslimit_selector"
+                        style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
+                        android:layout_width="wrap_content"
+                        android:layout_height="match_parent"
+                        android:layout_alignParentEnd="true"
+                        android:layout_centerVertical="true"
+                        android:hint="Select"
+                        app:boxBackgroundMode="outline"
+                        app:boxCornerRadiusBottomEnd="@dimen/_5sdp"
+                        app:boxCornerRadiusTopEnd="@dimen/_5sdp"
+                        app:boxStrokeColor="@color/white">
+
+                        <com.google.android.material.textfield.MaterialAutoCompleteTextView
+                            android:id="@+id/fps_limit"
+                            android:layout_width="wrap_content"
+                            android:layout_height="match_parent"
+                            android:inputType="none"
+                            android:padding="@dimen/_7sdp"
+                            android:textColor="@color/white"
+                            android:textSize="@dimen/_11ssp" />
+                    </com.google.android.material.textfield.TextInputLayout>
+                </RelativeLayout>
+
                 <!-- Full Screen Mode -->
                 <RelativeLayout
                     android:layout_width="match_parent"

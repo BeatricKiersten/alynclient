@@ -44,8 +44,12 @@ public class SettingsPageFragment extends Fragment {
     private static final String[] GRAPHICS_MODE_LABELS = {
             "Full", "Potato (max FPS)"
     };
+    private static final int[] FPS_LIMIT_VALUES = {30, 45, 60, 90, 120};
+    private static final String[] FPS_LIMIT_LABELS = {
+            "30 FPS", "45 FPS", "60 FPS", "90 FPS", "120 FPS"
+    };
 
-    private MaterialAutoCompleteTextView samp_version, game_version, render_scale, graphics_mode;
+    private MaterialAutoCompleteTextView samp_version, game_version, render_scale, graphics_mode, fps_limit;
     private Switch voice, timestamp, fullscreen, displayfps, systemkeyboard, cleo, aml, monet, modloader, modify_files;
     private MaterialButton data_full, data_lite, restore_button;
     private MaterialButton chat_minus, chat_strings, chat_plus;
@@ -100,6 +104,12 @@ public class SettingsPageFragment extends Fragment {
                                 + "culling with a much shorter draw distance for maximum FPS. Recommended together "
                                 + "with Render Scale 50%. Changes apply the next time you join a server."));
 
+        view.findViewById(R.id.fpslimitIcon).setOnClickListener(v ->
+                showOptionInfo("FPS Limit",
+                        "Caps the game frame rate. Lower values save battery and heat; higher values can feel "
+                                + "smoother but the device will only reach what its CPU/GPU can handle. Changes apply "
+                                + "the next time you launch the game."));
+
         view.findViewById(R.id.fullscreenmodeIcon).setOnClickListener(v ->
                 showOptionInfo("Fullscreen Mode", "Force the app to be in full screen."));
 
@@ -149,6 +159,7 @@ public class SettingsPageFragment extends Fragment {
         game_version = view.findViewById(R.id.game_version);
         render_scale = view.findViewById(R.id.render_scale);
         graphics_mode = view.findViewById(R.id.graphics_mode);
+        fps_limit = view.findViewById(R.id.fps_limit);
         game_version_layout = view.findViewById(R.id.game_version_layout);
         voice = view.findViewById(R.id.voice_switch);
         timestamp = view.findViewById(R.id.timestamp_switch);
@@ -189,6 +200,10 @@ public class SettingsPageFragment extends Fragment {
         ArrayAdapter<String> graphicsModeAdapter = new ArrayAdapter<>(requireContext(), R.layout.layout_setting_version, GRAPHICS_MODE_LABELS);
         graphics_mode.setAdapter(graphicsModeAdapter);
         graphics_mode.setOnItemClickListener((adapterView, v, i, l) -> savePreference("graphics_mode", GRAPHICS_MODE_VALUES[i]));
+
+        ArrayAdapter<String> fpsLimitAdapter = new ArrayAdapter<>(requireContext(), R.layout.layout_setting_version, FPS_LIMIT_LABELS);
+        fps_limit.setAdapter(fpsLimitAdapter);
+        fps_limit.setOnItemClickListener((adapterView, v, i, l) -> savePreference("fps_limit", FPS_LIMIT_VALUES[i]));
 
         /*String[] gameItems = {"New", "Old"};
         ArrayAdapter<String> selectGameAdapter = new ArrayAdapter<>(requireContext(), R.layout.layout_setting_version, gameItems);
@@ -366,6 +381,8 @@ public class SettingsPageFragment extends Fragment {
 
         graphics_mode.setText(graphicsModeLabel(settings_prefs.getInt("graphics_mode", 0)), false);
 
+        fps_limit.setText(fpsLimitLabel(settings_prefs.getInt("fps_limit", 60)), false);
+
         fontsize.setText(String.valueOf(settings_prefs.getFloat("font_size", 26.0f)));
     }
 
@@ -386,6 +403,21 @@ public class SettingsPageFragment extends Fragment {
 
     private String graphicsModeLabel(int mode) {
         return mode == 1 ? GRAPHICS_MODE_LABELS[1] : GRAPHICS_MODE_LABELS[0];
+    }
+
+    private String fpsLimitLabel(int fps) {
+        int best = FPS_LIMIT_LABELS.length - 1;
+        int bestDelta = Integer.MAX_VALUE;
+
+        for (int i = 0; i < FPS_LIMIT_VALUES.length; i++) {
+            int delta = Math.abs(FPS_LIMIT_VALUES[i] - fps);
+            if (delta < bestDelta) {
+                bestDelta = delta;
+                best = i;
+            }
+        }
+
+        return FPS_LIMIT_LABELS[best];
     }
 
     private void savePreference(String key, Object value) {
