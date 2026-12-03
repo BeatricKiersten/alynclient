@@ -18,6 +18,7 @@ import com.joom.paranoid.Obfuscate;
 import java.util.ArrayList;
 import java.util.List;
 
+import ro.alynsampmobile.launcher.MainActivity;
 import ro.alynsampmobile.launcher.R;
 import ro.alynsampmobile.launcher.WebViewTestActivity;
 import ro.alynsampmobile.launcher.databinding.FragmentInformationPageBinding;
@@ -47,7 +48,13 @@ public class InformationPageFragment extends Fragment {
         changelogs.setOnClickListener(v -> new AlertDialog.Builder(requireActivity()).setTitle("Changelog:").setMessage(Utils.getChangelog()).setPositiveButton("OK", (dialog, which) -> dialog.dismiss()).show());
 
         binding.btnWebTest.setOnClickListener(v ->
-                startActivity(new Intent(requireContext(), WebViewTestActivity.class)));
+                ((MainActivity) requireActivity()).showWebTestOverlay());
+
+        // Long-press: isolated fullscreen harness (same page, separate activity).
+        binding.btnWebTest.setOnLongClickListener(v -> {
+            startActivity(new Intent(requireContext(), WebViewTestActivity.class));
+            return true;
+        });
 
         recyclerView = view.findViewById(R.id.recyclerView);
         recyclerView.setLayoutManager(new LinearLayoutManager(getContext(), LinearLayoutManager.HORIZONTAL, false));

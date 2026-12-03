@@ -31,6 +31,7 @@ import com.joom.paranoid.Obfuscate;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 
+import ro.alynsampmobile.game.ui.widgets.WebUI;
 import ro.alynsampmobile.launcher.ui.dialog.RateUsDialog;
 import ro.alynsampmobile.launcher.ui.fragment.InformationPageFragment;
 import ro.alynsampmobile.launcher.ui.fragment.ServersPageFragment;
@@ -44,6 +45,9 @@ public class MainActivity extends AppCompatActivity implements MaxAdListener, Ma
 
     private int retryAttempt;
     private int selectedTab = 1;
+
+    /** Local AlynWeb overlay for smoke-testing without a server (Home button). */
+    private WebUI webTest;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -326,8 +330,57 @@ public class MainActivity extends AppCompatActivity implements MaxAdListener, Ma
     public void onAdCollapsed(final MaxAd maxAd) {
     }
 
+    /**
+     * Shows the local AlynWeb test page as an overlay ON TOP of the launcher,
+     * using the same WebUI/overlay mechanics as the in-game UI (addContentView),
+     * instead of opening a separate fullscreen activity.
+     */
+    public void showWebTestOverlay() {
+        if (webTest == null) {
+            webTest = new WebUI(this, new WebUI.Listener() {
+                @Override
+                public void _webEvent(int viewId, String event, String payload) {
+                    Log.i("WebTest", "event=" + event + " payload=" + payload);
+
+                    // Simulate the Pawn side; no SA-MP connection needed.
+                    if ("ping".equals(event)) {
+                        webTest.sendEvent(viewId, "pong",
+                                "local " + (System.currentTimeMillis() % 100000) + " ms");
+                    } else if ("info".equals(event)) {
+                        webTest.sendEvent(viewId, "server", "local test ok: " + payload);
+                        Toast.makeText(MainActivity.this, "AlynBridge ok", Toast.LENGTH_SHORT).show();
+                    }
+                }
+
+                @Override
+                public void _webClosed(int viewId) {
+                    Log.i("WebTest", "closed view=" + viewId);
+                    webTest.destroyCurrent();
+                }
+            });
+        }
+
+        // Centered, partial overlay: launcher stays visible/usable around it.
+        webTest.showTestPage(0.06f, 0.10f, 0.88f, 0.80f);
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (webTest != null) {
+            webTest.destroyCurrent();
+            webTest = null;
+        }
+        super.onDestroy();
+    }
+
     @Override
     public void onBackPressed() {
+        // Back closes the overlay instead of leaving the launcher.
+        if (webTest != null && webTest.isVisible()) {
+            webTest.destroyCurrent();
+            return;
+        }
+
         super.onBackPressed();
         try {
             if (interstitialAd.isReady()) {

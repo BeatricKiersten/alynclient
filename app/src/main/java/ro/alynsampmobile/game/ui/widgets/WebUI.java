@@ -188,6 +188,13 @@ public class WebUI {
 
     /** Local PoC page, toggled by the /webtest client command. */
     public void showTestPage() {
+        // Partial, centered overlay: the game/launcher stays visible behind the
+        // transparent edges and keeps receiving touches outside this rect.
+        showTestPage(0.05f, 0.08f, 0.90f, 0.84f);
+    }
+
+    /** Same test page, but with explicit normalized bounds. */
+    public void showTestPage(float x, float y, float w, float h) {
         if (visible) {
             setVisible(viewId, false);
             return;
@@ -199,7 +206,7 @@ public class WebUI {
             return;
         }
 
-        create(0, 0.0f, 0.0f, 1.0f, 1.0f, true);
+        create(0, x, y, w, h, true);
         loadHtml(0, html);
         setVisible(0, true);
     }

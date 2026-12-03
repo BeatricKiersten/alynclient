@@ -115,10 +115,11 @@ The server is untrusted:
 Two ways to verify the WebView stack on a real device with **no SA-MP
 connection at all**:
 
-1. **Launcher button** — Home tab → `Test WebView (no server)`. It opens
-   `WebViewTestActivity`, which instantiates the same `WebUI` class (same
-   hardened settings, same injected `window.alynweb` shim) and loads
-   `assets/webui/index.html`.
+1. **Launcher overlay** — Home tab → `Test WebView (no server)`. `MainActivity`
+   adds the same `WebUI` overlay via `addContentView`, so the page floats on
+   top of the launcher at ~88% × 80%; outside that rectangle the launcher still
+   receives touches. Long-press the button for the isolated fullscreen harness
+   (`WebViewTestActivity`).
 2. **In-game chat command** — typing `/webtest` in the client toggles the
    same page from `ClientCmds.cpp`; useful once the game activity is running.
 
@@ -136,6 +137,20 @@ This exercises HTML/CSS/JS rendering, the JS→native bridge, the native→JS
 dispatch (`evaluateJavascript`), and view lifecycle — everything except the
 RakNet transport, which the Pawn self-test covers instead (see
 `server/examples/rpctest.pwn`).
+
+### Layering (and why not CEF-style textdraws)
+
+The system WebView is a **separate Android view layer**: it is always composited
+above the game surface inside its rectangle, including SA-MP's own HUD, chat and
+textdraws. It can be transparent, positioned/resized with normalized
+coordinates, and hidden instantly, but it is not part of the RenderWare frame —
+so it cannot be interleaved like a textdraw (under the HUD, in the 3D world,
+masked or rotated with the camera). Those cases need offscreen rendering into a
+GL texture (CEF/Ultralight-style), not a system WebView.
+
+For regular screen-space UI (menus, shop, dialogs, HUD panels) the overlay is
+the intended model, and it does not cover the screen unless the server asks for
+`x=0, y=0, w=1, h=1`.
 
 ## 6. Performance notes
 
