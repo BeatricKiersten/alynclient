@@ -1,6 +1,7 @@
 #include "WebRPC.h"
 
 #include "../Client.h"
+#include "../Game/Game.h"
 #include "NetGame.h"
 #include "../Java/Java.h"
 
