@@ -54,6 +54,12 @@ bool AudioStream::Initialize()
 
 	bassStream = 0;
 
+	if (!BassLoaded()) {
+		spdlog::warn("BASS not available, audio streaming disabled");
+		m_bInited = false;
+		return false;
+	}
+
 	BASS_Free();
 	if (!BASS_Init(-1, 44100, 0)) return false;
 

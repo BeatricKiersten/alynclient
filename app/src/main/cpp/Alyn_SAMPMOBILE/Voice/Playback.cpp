@@ -208,6 +208,11 @@ bool Playback::BassInitHookFunc() noexcept
 
 	LogVoice("[sv:dbg:playback:bassinithook] : module loading...");
 
+	if (!BassLoaded()) {
+		LogVoice("[sv:err:playback:bassinithook] : BASS library is not loaded, voice playback disabled");
+		return false;
+	}
+
 	BASS_SetConfig(BASS_CONFIG_UNICODE, 1);
 	BASS_SetConfig(BASS_CONFIG_BUFFER, SV::kChannelBufferSizeInMs);
 	BASS_SetConfig(BASS_CONFIG_UPDATEPERIOD, SV::kAudioUpdatePeriod);

@@ -40,15 +40,33 @@ int (*BASS_ChannelSet3DAttributes) (uint32_t, int, float, float, int, int, float
 int (*BASS_ChannelSet3DPosition) (uint32_t, const BASS_3DVECTOR*, const BASS_3DVECTOR*, const BASS_3DVECTOR*);
 int (*BASS_SetVolume) (float);
 
+bool BassLoaded()
+{
+	// All BASS entry points are resolved from the same library; BASS_Init is
+	// the one every caller needs, so use it as the "is BASS available" flag.
+	return BASS_Init != nullptr;
+}
+
 void LoadBassLibrary()
 {
 	spdlog::info("Loading BASS library..");
-    void* v0 = dlopen("libBASS.so", RTLD_LAZY);
+
+	// The library is packaged as libbass.so, but the name in the APK is
+	// case-sensitive on Android: try the canonical lowercase name first and
+	// the legacy uppercase spelling as a fallback.
+	void* v0 = dlopen("libbass.so", RTLD_LAZY);
+	if (!v0) {
+		v0 = dlopen("libBASS.so", RTLD_LAZY);
+	}
 
 	if (!v0) {
-		spdlog::info(dlerror());
+		const char* err = dlerror();
+		spdlog::warn("BASS library not found ({}). Audio streaming and voice are disabled.",
+				err ? err : "dlopen failed");
 		return;
 	}
+
+	spdlog::info("BASS library loaded");
 
 	BASS_Init = (int (*)(uint32_t, uint32_t, uint32_t))dlsym(v0, "BASS_Init");
 	BASS_Free = (int (*)(void))dlsym(v0, "BASS_Free");

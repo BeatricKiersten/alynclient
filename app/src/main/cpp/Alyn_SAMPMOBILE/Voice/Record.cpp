@@ -12,6 +12,11 @@ bool Record::Init(const uint32_t bitrate) noexcept
 		return false;
 	}
 
+	if (!BassLoaded()) {
+		LogVoice("[sv:err:record:init] : BASS library is not loaded, voice recording disabled");
+		return false;
+	}
+
 	if (BASS_IsStarted() == 0) {
 		return false;
 	}
@@ -280,6 +285,10 @@ uint32_t Record::GetFrame(uint8_t* const bufferPtr, const uint32_t bufferSize) n
 
 bool Record::HasMicro() noexcept
 {
+	if (!BassLoaded()) {
+		return false;
+	}
+
 	BASS_DEVICEINFO devInfo{};
 
 	for (uint32_t devNumber{0}; BASS_RecordGetDeviceInfo(devNumber, &devInfo); ++devNumber) {
