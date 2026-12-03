@@ -21,12 +21,30 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      # ubuntu-latest ships with the Android SDK + sdkmanager preinstalled.
+      # ubuntu-latest ships with the Android SDK, but the exact NDK/CMake we pin
+      # may be missing and sdkmanager is not always on PATH. Handle both.
       - name: Install NDK 25.1.8937393 + CMake
         run: |
-          sdkmanager --version
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager "ndk;25.1.8937393" "cmake;3.22.1"
+          set -eux
+          SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          SDKM="$SDK/cmdline-tools/latest/bin/sdkmanager"
+
+          if [ ! -x "$SDKM" ]; then
+            curl -fsSL -o /tmp/cmdline.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+            rm -rf /tmp/cmdline && mkdir -p /tmp/cmdline
+            unzip -q /tmp/cmdline.zip -d /tmp/cmdline
+            mkdir -p "$SDK/cmdline-tools"
+            rm -rf "$SDK/cmdline-tools/latest"
+            mv /tmp/cmdline/cmdline-tools "$SDK/cmdline-tools/latest"
+          fi
+
+          SUDO=""
+          if [ ! -w "$SDK" ]; then SUDO="sudo"; fi
+
+          "$SDKM" --version
+          yes | $SUDO "$SDKM" --licenses > /dev/null || true
+          $SUDO "$SDKM" "ndk;25.1.8937393" "cmake;3.22.1"
+          ls "$SDK/ndk" "$SDK/cmake"
 
       - name: Gradle cache
         uses: gradle/actions/setup-gradle@v4
