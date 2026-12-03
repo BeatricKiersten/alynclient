@@ -26,6 +26,7 @@ but tuned for Android:
 │ Alyn client (Java)                                        │
 │  ui/UI.java      – web* methods (runOnUiThread)           │
 │  ui/widgets/WebUI.java – WebView overlay + AlynBridge     │
+│  launcher/WebViewTestActivity.java – offline smoke test   │
 │  assets/webui/index.html – offline /webtest page          │
 └───────────────────────────────────────────────────────────┘
 ```
@@ -109,7 +110,34 @@ The server is untrusted:
   event names ≤ 255 bytes) and oversized input is dropped, not truncated.
 - On disconnect / RPC teardown, all views are destroyed (`webDestroyAll`).
 
-## 5. Performance notes
+## 5. Testing without a server
+
+Two ways to verify the WebView stack on a real device with **no SA-MP
+connection at all**:
+
+1. **Launcher button** — Home tab → `Test WebView (no server)`. It opens
+   `WebViewTestActivity`, which instantiates the same `WebUI` class (same
+   hardened settings, same injected `window.alynweb` shim) and loads
+   `assets/webui/index.html`.
+2. **In-game chat command** — typing `/webtest` in the client toggles the
+   same page from `ClientCmds.cpp`; useful once the game activity is running.
+
+Because no Pawn script is involved, the activity simulates the server side in
+`_webEvent`:
+
+- `Ping` → `AlynBridge.emit("ping")` → activity replies
+  `sendEvent("pong", "local … ms")` → badge turns `CONNECTED`, footer shows
+  the pong, log shows `tx` then `rx`.
+- `Info` → replies with a `server` event and shows an “AlynBridge ok” toast.
+- `Close` → `AlynBridge.close()` → `_webClosed` → view destroyed, activity
+  finishes.
+
+This exercises HTML/CSS/JS rendering, the JS→native bridge, the native→JS
+dispatch (`evaluateJavascript`), and view lifecycle — everything except the
+RakNet transport, which the Pawn self-test covers instead (see
+`server/examples/rpctest.pwn`).
+
+## 6. Performance notes
 
 - The overlay is a separate hardware-composited layer; the game never re-renders
   because of the WebView, so the 60–120 FPS target is unaffected.
@@ -118,7 +146,7 @@ The server is untrusted:
 - RPC payloads are `RELIABLE_ORDERED`; keep pages small (tens of KB), this is
   a UI/event channel, not an asset pipe.
 
-## 6. Files
+## 7. Files
 
 | File | Role |
 |---|---|
@@ -126,6 +154,7 @@ The server is untrusted:
 | `app/src/main/cpp/Alyn_SAMPMOBILE/Java/Java.{h,cpp}` | JNI bridge (`web*` methods, send exports) |
 | `app/src/main/java/ro/alynsampmobile/game/ui/widgets/WebUI.java` | WebView overlay, bridge, shim |
 | `app/src/main/java/ro/alynsampmobile/game/ui/UI.java` | UI thread dispatch |
+| `app/src/main/java/ro/alynsampmobile/launcher/WebViewTestActivity.java` | offline WebView smoke test (Home button) |
 | `app/src/main/assets/webui/index.html` | `/webtest` offline demo page |
 | `server/alynweb.inc` | Pawn API + RPC 209 handler |
 | `server/examples/webtest.pwn` | example filterscript |
