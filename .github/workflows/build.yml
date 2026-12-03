@@ -61,12 +61,12 @@ jobs:
         if: failure()
         run: |
           if [ -f /tmp/gradle-build.log ]; then
-            grep -n -E "FAILURE:|What went wrong|Caused by:|error:|^e: |Execution failed|> Task .* FAILED" -A 8 /tmp/gradle-build.log | tail -n 150 > /tmp/err.txt || true
-            [ -s /tmp/err.txt ] || tail -n 120 /tmp/gradle-build.log > /tmp/err.txt
-            head -n 40 /tmp/err.txt | while IFS= read -r line; do
+            grep -E "error:|FAILED:|What went wrong|Execution failed|Caused by:|fatal error:" /tmp/gradle-build.log \
+              | sed 's/^[[:space:]]*//' | awk '!seen[$0]++' | head -n 45 > /tmp/err.txt || true
+            [ -s /tmp/err.txt ] || tail -n 100 /tmp/gradle-build.log > /tmp/err.txt
+            while IFS= read -r line; do
               echo "::error::${line:0:500}"
-            done
-            cp /tmp/gradle-build.log /tmp/gradle-errors.log
+            done < /tmp/err.txt
           fi
 
       - name: Upload gradle log (on failure)
