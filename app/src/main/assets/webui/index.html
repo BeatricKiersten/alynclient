@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>AlynWeb Test</title>
+<style>
+  :root {
+    --bg: rgba(10, 14, 20, 0.92);
+    --panel: rgba(20, 27, 38, 0.95);
+    --line: rgba(0, 224, 255, 0.25);
+    --accent: #00e0ff;
+    --text: #d6e4f0;
+    --muted: #6b7d8f;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; height: 100%; background: transparent; }
+  body {
+    font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    color: var(--text);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .frame {
+    width: min(92vw, 520px);
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    box-shadow: 0 12px 48px rgba(0, 0, 0, 0.55), 0 0 24px rgba(0, 224, 255, 0.08);
+    overflow: hidden;
+    backdrop-filter: blur(6px);
+  }
+  header {
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  header h1 { margin: 0; font-size: 15px; letter-spacing: 2px; text-transform: uppercase; color: var(--accent); }
+  .badge {
+    font-size: 10px; padding: 3px 8px; border-radius: 999px;
+    background: rgba(0, 224, 255, 0.12); color: var(--accent);
+    border: 1px solid var(--line); letter-spacing: 1px;
+  }
+  main { padding: 16px 18px 18px; }
+  p.hint { margin: 0 0 14px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+  button {
+    appearance: none; border: 1px solid var(--line);
+    background: var(--panel); color: var(--text);
+    padding: 12px 10px; border-radius: 10px;
+    font-size: 13px; font-weight: 600; letter-spacing: 0.4px;
+    transition: transform 0.06s ease, background 0.15s ease, border-color 0.15s ease;
+  }
+  button:active { transform: scale(0.97); background: rgba(0, 224, 255, 0.12); border-color: var(--accent); }
+  button.primary { border-color: var(--accent); color: var(--accent); }
+  button.danger { border-color: rgba(255, 82, 82, 0.45); color: #ff6b6b; }
+  .log {
+    height: 150px; overflow-y: auto;
+    background: rgba(0, 0, 0, 0.35);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: 11px; line-height: 1.6;
+  }
+  .log div { white-space: pre-wrap; word-break: break-word; }
+  .log .t { color: var(--muted); margin-right: 6px; }
+  .log .ok { color: #7dffb2; }
+  .log .tx { color: var(--accent); }
+  .log .err { color: #ff8080; }
+  footer { padding: 10px 18px 14px; color: var(--muted); font-size: 10px; letter-spacing: 0.6px; }
+</style>
+</head>
+<body>
+  <div class="frame">
+    <header>
+      <h1>AlynWeb</h1>
+      <span class="badge" id="state">LOCAL</span>
+    </header>
+    <main>
+      <p class="hint">
+        HTML/CSS/JS overlay powered by the system WebView. Buttons below send events to the
+        SA-MP server via the AlynBridge; the server answers with <code>Web_Send(...)</code>.
+      </p>
+      <div class="grid">
+        <button class="primary" id="ping">Ping server</button>
+        <button id="info">Send info</button>
+        <button id="clear">Clear log</button>
+        <button class="danger" id="close">Close UI</button>
+      </div>
+      <div class="log" id="log"></div>
+    </main>
+    <footer id="footer">no server event yet</footer>
+  </div>
+
+<script>
+(function () {
+  var handlers = {};
+
+  // called from native (Java) for every server -> UI event
+  window.__alynwebDispatch = function (name, payload) {
+    log('rx', name + (payload ? ' ' + payload : ''));
+    var list = handlers[name] || [];
+    for (var i = 0; i < list.length; i++) {
+      try { list[i](payload); } catch (e) { log('err', String(e)); }
+    }
+  };
+
+  // JS API exposed to pages
+  window.alynweb = {
+    on: function (name, cb) {
+      (handlers[name] = handlers[name] || []).push(cb);
+    },
+    emit: function (name, payload) {
+      var text = typeof payload === 'string' ? payload : JSON.stringify(payload || {});
+      if (window.AlynBridge) {
+        window.AlynBridge.emit(name, text);
+        log('tx', name + ' ' + text);
+      } else {
+        log('err', 'AlynBridge not available (page not running inside the client)');
+      }
+    },
+    close: function () {
+      if (window.AlynBridge) window.AlynBridge.close();
+    }
+  };
+
+  var logEl = document.getElementById('log');
+  function log(kind, text) {
+    var row = document.createElement('div');
+    var time = new Date().toLocaleTimeString();
+    var cls = kind === 'tx' ? 'tx' : kind === 'err' ? 'err' : kind === 'ok' ? 'ok' : '';
+    row.innerHTML = '<span class="t">' + time + '</span><span class="' + cls + '"></span>';
+    row.lastChild.textContent = text;
+    logEl.appendChild(row);
+    logEl.scrollTop = logEl.scrollHeight;
+  }
+
+  var stateEl = document.getElementById('state');
+  var footerEl = document.getElementById('footer');
+
+  document.getElementById('ping').addEventListener('click', function () {
+    window.alynweb.emit('ping', { at: Date.now() });
+  });
+  document.getElementById('info').addEventListener('click', function () {
+    window.alynweb.emit('info', { ua: navigator.userAgent, w: window.innerWidth, h: window.innerHeight });
+  });
+  document.getElementById('clear').addEventListener('click', function () {
+    logEl.innerHTML = '';
+  });
+  document.getElementById('close').addEventListener('click', function () {
+    window.alynweb.close();
+  });
+
+  window.alynweb.on('pong', function (payload) {
+    stateEl.textContent = 'CONNECTED';
+    footerEl.textContent = 'server pong: ' + payload;
+    log('ok', 'pong ' + payload);
+  });
+
+  window.alynweb.on('server', function (payload) {
+    footerEl.textContent = 'server: ' + payload;
+  });
+
+  log('ok', 'local test page ready');
+})();
+</script>
+</body>
+</html>

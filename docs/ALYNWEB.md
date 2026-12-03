@@ -1,0 +1,132 @@
+# AlynWeb — architecture & protocol
+
+Server-driven HTML/CSS/JS UI for the Alyn SA-MP Mobile Android client
+(SA-MP 0.3.7 servers). It replaces what samp-cef does on Windows desktop,
+but tuned for Android:
+
+| | samp-cef (desktop) | AlynWeb (this client) |
+|---|---|---|
+| Renderer | bundled CEF (Chromium), off-screen software | system WebView, hardware-composited overlay |
+| APK size | +100–300 MB | +0 MB |
+| Transport | custom packets | custom RakNet RPCs (208/209) on the existing connection |
+| Platform | Windows x86 | Android armv7/arm64 |
+
+## 1. Components
+
+```
+┌─────────── SA-MP 0.3.7 server ───────────┐
+│ pawn script ─ alynweb.inc (Pawn.RakNet)  │
+└──────────────┬───────────────────────────┘
+               │ RakNet RPC 208 (S2C) / 209 (C2S)
+┌──────────────┴────────────────────────────────────────────┐
+│ Alyn client (C++)                                         │
+│  Net/WebRPC.cpp  – S2C dispatch, C2S senders              │
+│  Java/Java.cpp   – JNI bridge: webCreate/webLoadHtml/...  │
+├───────────────────────────────────────────────────────────┤
+│ Alyn client (Java)                                        │
+│  ui/UI.java      – web* methods (runOnUiThread)           │
+│  ui/widgets/WebUI.java – WebView overlay + AlynBridge     │
+│  assets/webui/index.html – offline /webtest page          │
+└───────────────────────────────────────────────────────────┘
+```
+
+### Data flow, server → page
+
+1. `Web_Create/Web_Send/...` in Pawn builds a BitStream and calls
+   `PR_SendRPC(bs, playerid, 208)`.
+2. The client's `handleWebS2C` (registered on `RPC_WebS2C`) runs during
+   `NetGame::Process()` on the game thread, parses the opcode and fields.
+3. `Java::web*` JNI calls forward to `UI.web*`, which hop to the UI thread.
+4. `WebUI` creates/sizes the WebView overlay (`FrameLayout` added via
+   `addContentView`, transparent, hardware layer) and loads HTML with
+   `loadDataWithBaseURL("https://alynweb.local/", ...)` after injecting the
+   `window.alynweb` bridge shim.
+5. `Web_Send` becomes `evaluateJavascript("window.__alynwebDispatch(...)")`,
+   which fans out to handlers registered with `alynweb.on(...)`.
+
+### Data flow, page → server
+
+1. Page JS calls `alynweb.emit("event", payload)` → the shim stringifies the
+   payload and calls `AlynBridge.emit(event, payload)` (`@JavascriptInterface`).
+2. `WebUI.Listener._webEvent` (`UI`) calls the native
+   `UI.sendWebEvent` (JNI export in `Java.cpp`).
+3. `WebRPC::SendEventToServer` writes opcode 1 + view id + strings into a
+   BitStream and sends RPC 209 (guarded on `GAMESTATE_CONNECTED`).
+4. Pawn.RakNet fires the RPC-209 handler (`ICustomRPC:209`) in `alynweb.inc`,
+   which calls the
+   script's `OnWebEvent`.
+
+## 2. Wire protocol
+
+RPC IDs sit above SA-MP 0.3.7's used range (client registers the same IDs):
+
+- `RPC_WebS2C = 208` (server → client)
+- `RPC_WebC2S = 209` (client → server)
+
+Handlers receive the BitStream at the payload (no RPC ID byte), matching both
+this client's RakNet fork and Pawn.RakNet.
+
+### S2C (208)
+
+| Opcode | Meaning | Payload |
+|---|---|---|
+| 1 | CREATE | `uint16 view, uint8 interactive, float x,y,w,h, string32 html` |
+| 2 | DESTROY | `uint16 view` |
+| 3 | VISIBLE | `uint16 view, uint8 visible` |
+| 4 | EXECUTE | `uint16 view, string32 js` |
+| 5 | EVENT | `uint16 view, string32 event, string32 payload` |
+| 6 | PAUSE | `uint8 paused` |
+| 7 | DESTROY_ALL | — |
+
+### C2S (209)
+
+| Opcode | Meaning | Payload |
+|---|---|---|
+| 1 | EVENT | `uint16 view, string8 event, string32 payload` |
+| 2 | CLOSED | `uint16 view` |
+
+String encoding = `uint8`/`uint32` length prefix + raw UTF-8 bytes
+(Pawn.RakNet `BS_WriteString8/32` compatible).
+
+## 3. Coordinate system
+
+`x, y, w, h` are normalized to the screen (0.0–1.0) so a single layout works
+across every Android resolution/aspect ratio. The client multiplies by the
+container size when sizing the overlay.
+
+## 4. Security model
+
+The server is untrusted:
+
+- HTML never touches the filesystem: base URL is a non-resolvable
+  `https://alynweb.local/`, and `allowFileAccess`, `allowContentAccess`,
+  `allowFileAccessFromFileURLs`, `allowUniversalAccessFromFileURLs` are all off.
+- Navigation is blocked unless the target is `about:`, `data:`, or the base
+  URL; mixed content is `MIXED_CONTENT_NEVER_ALLOW`.
+- The JS→native surface is only `AlynBridge.emit` / `AlynBridge.close`
+  (`@Keep` + `@JavascriptInterface`).
+- All decoded strings are length-capped (payload ≤ 1 MB hard cap in the client;
+  event names ≤ 255 bytes) and oversized input is dropped, not truncated.
+- On disconnect / RPC teardown, all views are destroyed (`webDestroyAll`).
+
+## 5. Performance notes
+
+- The overlay is a separate hardware-composited layer; the game never re-renders
+  because of the WebView, so the 60–120 FPS target is unaffected.
+- `Web_Pause` (and the automatic pause hook in `UI.setPauseState`) call
+  `WebView.onPause()` + `pauseTimers()` so background pages cost ~0.
+- RPC payloads are `RELIABLE_ORDERED`; keep pages small (tens of KB), this is
+  a UI/event channel, not an asset pipe.
+
+## 6. Files
+
+| File | Role |
+|---|---|
+| `app/src/main/cpp/Alyn_SAMPMOBILE/Net/WebRPC.{h,cpp}` | client protocol implementation |
+| `app/src/main/cpp/Alyn_SAMPMOBILE/Java/Java.{h,cpp}` | JNI bridge (`web*` methods, send exports) |
+| `app/src/main/java/ro/alynsampmobile/game/ui/widgets/WebUI.java` | WebView overlay, bridge, shim |
+| `app/src/main/java/ro/alynsampmobile/game/ui/UI.java` | UI thread dispatch |
+| `app/src/main/assets/webui/index.html` | `/webtest` offline demo page |
+| `server/alynweb.inc` | Pawn API + RPC 209 handler |
+| `server/examples/webtest.pwn` | example filterscript |
+| `server/README.md` | server-side usage |

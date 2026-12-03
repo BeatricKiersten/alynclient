@@ -1,0 +1,296 @@
+package ro.alynsampmobile.game.ui.widgets;
+
+import android.app.Activity;
+import android.graphics.Color;
+import android.os.Build;
+import android.util.Log;
+import android.view.View;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+
+import androidx.annotation.Keep;
+
+import com.joom.paranoid.Obfuscate;
+
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+
+/**
+ * AlynWeb: server-driven HTML/JS UI rendered in a hardened system WebView overlay.
+ *
+ * Security model: the server is considered untrusted.
+ *  - HTML is loaded with an https base URL (no file:// / content:// access at all)
+ *  - navigation outside the sandboxed base URL is blocked
+ *  - mixed content is never allowed
+ *  - the only JS-to-native surface is the strict AlynBridge message interface
+ */
+@Obfuscate
+public class WebUI {
+    private static final String TAG = "WebUI";
+
+    private static final String BASE_URL = "https://alynweb.local/";
+    private static final String TEST_PAGE_ASSET = "webui/index.html";
+
+    /**
+     * Injected into every server-provided page before its own scripts run.
+     * Exposes the stable window.alynweb API and the dispatch hook used by
+     * WebUI.sendEvent(). Pages may override window.alynweb; the contract is the same.
+     */
+    private static final String BRIDGE_SHIM =
+            "(function(){"
+            + "if(window.alynweb&&window.__alynwebDispatch)return;"
+            + "var h={};"
+            + "window.__alynwebDispatch=function(n,p){"
+            + "var l=h[n]||[];for(var i=0;i<l.length;i++){try{l[i](p);}catch(e){}}}"
+            + "window.alynweb={"
+            + "on:function(n,cb){(h[n]=h[n]||[]).push(cb);},"
+            + "emit:function(n,p){"
+            + "var t=typeof p==='string'?p:JSON.stringify(p||{});"
+            + "if(window.AlynBridge)window.AlynBridge.emit(String(n),t);},"
+            + "close:function(){if(window.AlynBridge)window.AlynBridge.close();}"
+            + "};"
+            + "})();";
+
+    private static String injectShim(String html) {
+        String tag = "<script>" + BRIDGE_SHIM + "</script>";
+        String lower = html.toLowerCase();
+
+        int head = lower.indexOf("<head");
+        if (head >= 0) {
+            int openEnd = html.indexOf('>', head);
+            if (openEnd >= 0) {
+                return html.substring(0, openEnd + 1) + tag + html.substring(openEnd + 1);
+            }
+        }
+
+        return tag + html;
+    }
+
+    public interface Listener {
+        void _webEvent(int viewId, String event, String payload);
+        void _webClosed(int viewId);
+    }
+
+    private final Activity activity;
+    private final Listener listener;
+
+    private final FrameLayout container;
+    private WebView webView;
+
+    private int viewId = -1;
+    private boolean visible = false;
+
+    public WebUI(Activity activity, Listener listener) {
+        this.activity = activity;
+        this.listener = listener;
+
+        container = new FrameLayout(activity);
+        container.setVisibility(View.GONE);
+        activity.addContentView(container, new FrameLayout.LayoutParams(-1, -1));
+    }
+
+    public boolean isVisible() {
+        return visible;
+    }
+
+    /** Creates (or replaces) the current web view. Coordinates are normalized (0.0 - 1.0). */
+    public void create(int id, float x, float y, float w, float h, boolean interactive) {
+        this.viewId = id;
+        ensureWebView();
+
+        webView.setFocusable(interactive);
+        webView.setClickable(interactive);
+
+        container.post(() -> {
+            int cw = container.getWidth();
+            int ch = container.getHeight();
+            if (cw == 0 || ch == 0) return;
+
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                    (int) (w * cw), (int) (h * ch));
+            lp.leftMargin = (int) (x * cw);
+            lp.topMargin = (int) (y * ch);
+            webView.setLayoutParams(lp);
+        });
+
+        setVisible(id, visible);
+    }
+
+    public void destroy(int id) {
+        if (id != viewId) return;
+        destroyCurrent();
+    }
+
+    public void destroyCurrent() {
+        visible = false;
+        viewId = -1;
+        container.setVisibility(View.GONE);
+        if (webView != null) {
+            webView.loadUrl("about:blank");
+        }
+    }
+
+    public void setVisible(int id, boolean show) {
+        if (id != viewId && id != -1) return;
+
+        visible = show;
+        container.setVisibility(show ? View.VISIBLE : View.GONE);
+    }
+
+    public void loadHtml(int id, String html) {
+        if (id != viewId || html == null) return;
+        ensureWebView();
+
+        webView.loadDataWithBaseURL(BASE_URL, injectShim(html), "text/html", "UTF-8", null);
+    }
+
+    public void executeJs(int id, String js) {
+        if (id != viewId || js == null || webView == null) return;
+
+        activity.runOnUiThread(() -> {
+            if (webView != null) {
+                webView.evaluateJavascript(js, null);
+            }
+        });
+    }
+
+    /** Server -> JS event, dispatched to window.alynweb handlers in the page. */
+    public void sendEvent(int id, String event, String payload) {
+        if (id != viewId || event == null || webView == null) return;
+
+        String js = "window.__alynwebDispatch(" + JSONObject.quote(event) + ","
+                + (payload == null ? "null" : JSONObject.quote(payload)) + ");";
+
+        executeJs(id, js);
+    }
+
+    /** Suspends all WebView rendering/timers (called when the game pauses or the server asks). */
+    public void pause(boolean paused) {
+        if (webView == null) return;
+
+        activity.runOnUiThread(() -> {
+            if (webView == null) return;
+            if (paused) {
+                webView.onPause();
+                webView.pauseTimers();
+            } else {
+                webView.onResume();
+                webView.resumeTimers();
+            }
+        });
+    }
+
+    /** Local PoC page, toggled by the /webtest client command. */
+    public void showTestPage() {
+        if (visible) {
+            setVisible(viewId, false);
+            return;
+        }
+
+        String html = readAsset(TEST_PAGE_ASSET);
+        if (html == null) {
+            Log.e(TAG, "Missing test page asset: " + TEST_PAGE_ASSET);
+            return;
+        }
+
+        create(0, 0.0f, 0.0f, 1.0f, 1.0f, true);
+        loadHtml(0, html);
+        setVisible(0, true);
+    }
+
+    private void ensureWebView() {
+        if (webView != null) return;
+
+        webView = new WebView(activity);
+        webView.setBackgroundColor(Color.TRANSPARENT);
+        webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+
+        WebSettings settings = webView.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        settings.setAllowFileAccessFromFileURLs(false);
+        settings.setAllowUniversalAccessFromFileURLs(false);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        settings.setSupportZoom(false);
+        settings.setBuiltInZoomControls(false);
+        settings.setMediaPlaybackRequiresUserGesture(true);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            settings.setForceDark(WebSettings.FORCE_DARK_OFF);
+        }
+
+        webView.addJavascriptInterface(new Bridge(), "AlynBridge");
+
+        webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                // sandbox: block everything that is not an internal anchor/blank
+                return !isInternalUrl(request.getUrl().toString());
+            }
+        });
+
+        container.addView(webView, new FrameLayout.LayoutParams(-1, -1));
+    }
+
+    private boolean isInternalUrl(String url) {
+        return url != null
+                && (url.startsWith("about:")
+                || url.startsWith("data:")
+                || url.startsWith(BASE_URL));
+    }
+
+    private String readAsset(String path) {
+        try (InputStream in = activity.getAssets().open(path);
+             ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            byte[] buffer = new byte[8192];
+            int read;
+            while ((read = in.read(buffer)) > 0) {
+                out.write(buffer, 0, read);
+            }
+            return out.toString("UTF-8");
+        } catch (Exception e) {
+            Log.e(TAG, "Failed to read asset " + path, e);
+            return null;
+        }
+    }
+
+    /** The ONLY JS -> native surface. Kept by proguard via @Keep.
+     *  Runs on the WebView bridge thread; everything is marshalled to the UI thread. */
+    private class Bridge {
+        @Keep
+        @JavascriptInterface
+        public void emit(final String event, final String payload) {
+            final int id = viewId;
+            if (id == -1) return;
+
+            activity.runOnUiThread(() -> {
+                if (listener != null && viewId == id) {
+                    listener._webEvent(id,
+                            event == null ? "" : event,
+                            payload == null ? "" : payload);
+                }
+            });
+        }
+
+        @Keep
+        @JavascriptInterface
+        public void close() {
+            final int id = viewId;
+            if (id == -1) return;
+
+            activity.runOnUiThread(() -> {
+                if (listener != null && viewId == id) {
+                    listener._webClosed(id);
+                }
+                setVisible(id, false);
+            });
+        }
+    }
+}

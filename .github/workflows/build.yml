@@ -1,0 +1,58 @@
+name: Build APK
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build (JDK 17, NDK 25.1, SDK 35)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install NDK 25.1.8937393 + CMake
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "ndk;25.1.8937393" "cmake;3.22.1"
+
+      - name: Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build (debug + unsigned release)
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug assembleRelease
+
+      # app/build.gradle fixes the output name to alyn_sampmobile.apk for every variant,
+      # so the debug and release files live in separate variant directories.
+      - name: Collect APKs
+        run: |
+          mkdir -p artifacts
+          cp app/build/outputs/apk/debug/alyn_sampmobile.apk artifacts/alyn_sampmobile-debug.apk
+          cp app/build/outputs/apk/release/alyn_sampmobile.apk artifacts/alyn_sampmobile-release-unsigned.apk
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: alyn-sampmobile-debug
+          path: artifacts/alyn_sampmobile-debug.apk
+
+      - name: Upload release APK (unsigned)
+        uses: actions/upload-artifact@v4
+        with:
+          name: alyn-sampmobile-release-unsigned
+          path: artifacts/alyn_sampmobile-release-unsigned.apk
