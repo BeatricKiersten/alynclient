@@ -39,6 +39,7 @@ namespace
 		int texW = 0, texH = 0;
 		RwRaster* raster = nullptr;
 
+		bool loggedGeom = false;
 		bool removePending = false;
 	};
 
@@ -290,6 +291,13 @@ namespace HudTexture
 			return;
 		}
 
+		static bool s_loggedScreen = false;
+		if (!s_loggedScreen)
+		{
+			s_loggedScreen = true;
+			HUD_LOGI("RsGlobal screen %dx%d", screenW, screenH);
+		}
+
 		// The 3D pass (or a previous ImGui frame) may have left a scissor
 		// behind. Make sure the HUD quad is not clipped away. Same memory
 		// layout ImGui passes to CWidget::SetScissor (left, bottom, right, top).
@@ -362,6 +370,13 @@ Java_ro_alynsampmobile_game_ui_widgets_OffscreenHud_nativePush(
 	entry.pendingH = h;
 	entry.pending.assign(pixels, pixels + expected);
 	entry.dirty = true;
+
+	if (!entry.loggedGeom)
+	{
+		entry.loggedGeom = true;
+		HUD_LOGI("view %d: first frame %dx%d, bounds x=%.3f y=%.3f w=%.3f h=%.3f",
+			id, w, h, x, y, boundsW, boundsH);
+	}
 }
 
 extern "C" JNIEXPORT void JNICALL

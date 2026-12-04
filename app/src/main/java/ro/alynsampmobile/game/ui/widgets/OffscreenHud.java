@@ -20,6 +20,8 @@ import androidx.annotation.Keep;
 
 import org.json.JSONObject;
 
+import java.io.File;
+import java.io.FileOutputStream;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -170,6 +172,7 @@ public class OffscreenHud {
         boolean visible = true;
         boolean pageReady = false;
         boolean destroyed = false;
+        boolean cssLogged = false;
 
         final List<String> queuedJs = new ArrayList<>();
 
@@ -221,6 +224,7 @@ public class OffscreenHud {
                     if (destroyed) return;
                     pageReady = true;
                     flushQueuedJs();
+                    logCssViewport();
                     scheduleCapture(140L, "loaded");
                     // Second pass: fonts/layout/gradients sometimes settle a
                     // little later on low-end WebView builds.
@@ -259,12 +263,20 @@ public class OffscreenHud {
         }
 
         void recomputeBitmapSize() {
-            DisplayMetrics dm = activity.getResources().getDisplayMetrics();
-            float screenW = Math.max(1, dm.widthPixels);
-            float screenH = Math.max(1, dm.heightPixels);
+            // Geometry source of truth is the REAL content view — the same
+            // host size the on-screen WebUI overlays are laid out against.
+            // DisplayMetrics can disagree with it (compat/zoom modes).
+            View content = activity.findViewById(android.R.id.content);
+            int cw = content != null ? content.getWidth() : 0;
+            int ch = content != null ? content.getHeight() : 0;
+            if (cw <= 0 || ch <= 0) {
+                DisplayMetrics dm = activity.getResources().getDisplayMetrics();
+                cw = Math.max(1, dm.widthPixels);
+                ch = Math.max(1, dm.heightPixels);
+            }
 
-            double pxW = Math.max(1.0, w * screenW);
-            double pxH = Math.max(1.0, h * screenH);
+            double pxW = Math.max(1.0, w * cw);
+            double pxH = Math.max(1.0, h * ch);
 
             double scale = Math.min(1.0, Math.sqrt(MAX_CAPTURE_PIXELS / (pxW * pxH)));
             bitmapW = Math.max(64, (int) Math.round(pxW * scale));
@@ -282,10 +294,29 @@ public class OffscreenHud {
 
         void loadHtml(String html) {
             pageReady = false;
+            cssLogged = false;
             queuedJs.clear();
+
+            // Re-measure now that the activity is laid out (the entry may have
+            // been created while the content view still had size 0).
+            recomputeBitmapSize();
+            applyLayout();
+
+            // `width=device-width` inside an offscreen WebView can resolve to
+            // the full SCREEN width instead of the view width. The page is then
+            // laid out ~1.7x too wide, so it looks zoomed and is clipped on the
+            // right. Pin the layout width to this view's exact CSS width; when
+            // device-width already resolves correctly this is a no-op.
+            float density = activity.getResources().getDisplayMetrics().density;
+            if (density > 0.0f && html != null) {
+                int cssW = Math.max(1, Math.round(bitmapW / density));
+                html = html.replaceAll("(?i)width\\s*=\\s*device-width", "width=" + cssW);
+            }
+
             webView.loadDataWithBaseURL(BASE_URL, html, "text/html", "UTF-8", null);
-            Log.i(TAG, "loadHtml view=" + id + " html=" + html.length() + " bytes, "
-                    + bitmapW + "x" + bitmapH);
+            Log.i(TAG, "loadHtml view=" + id + " html=" + (html == null ? 0 : html.length())
+                    + " bytes, view " + webView.getWidth() + "x" + webView.getHeight()
+                    + " -> bitmap " + bitmapW + "x" + bitmapH);
         }
 
         void executeJs(String js) {
@@ -331,8 +362,38 @@ public class OffscreenHud {
             }
 
             bitmap = Bitmap.createBitmap(bitmapW, bitmapH, Bitmap.Config.ARGB_8888);
+            // A DENSITY_NONE bitmap (the createBitmap default) makes the
+            // software draw scale the page differently from the hardware
+            // path. Match the display density; Canvas(bitmap) picks it up.
+            bitmap.setDensity(activity.getResources().getDisplayMetrics().densityDpi);
             canvas = new Canvas(bitmap);
             pixels = ByteBuffer.allocateDirect(bitmapW * bitmapH * 4);
+        }
+
+        /** Diagnostic: what CSS viewport did Chromium actually give the page? */
+        void logCssViewport() {
+            if (cssLogged || destroyed) return;
+            cssLogged = true;
+            webView.evaluateJavascript(
+                    "[window.innerWidth,window.innerHeight,window.devicePixelRatio,"
+                            + "document.documentElement.clientWidth].join('|')",
+                    value -> Log.i(TAG, "css view=" + id
+                            + " innerW|innerH|dpr|docClientW=" + value));
+        }
+
+        /** Diagnostic: dump the captured frame so it can be inspected as a file. */
+        void dumpPng() {
+            try {
+                File dir = activity.getExternalFilesDir(null);
+                if (dir == null || bitmap == null) return;
+                File f = new File(dir, "hbe_capture_" + id + ".png");
+                try (FileOutputStream fos = new FileOutputStream(f)) {
+                    bitmap.compress(Bitmap.CompressFormat.PNG, 90, fos);
+                }
+                Log.i(TAG, "capture png -> " + f.getAbsolutePath());
+            } catch (Throwable t) {
+                Log.w(TAG, "png dump failed: " + t);
+            }
         }
 
         void capture(String why) {
@@ -352,6 +413,10 @@ public class OffscreenHud {
                 Log.i(TAG, "capture view=" + id + " " + bitmapW + "x" + bitmapH
                         + " push=" + elapsedUs + "us why=" + why
                         + (looksEmpty() ? " (EMPTY! software draw may have failed)" : ""));
+
+                if ("loaded".equals(why) || "settle".equals(why)) {
+                    dumpPng();
+                }
             } catch (Throwable t) {
                 Log.e(TAG, "capture view " + id + " failed", t);
             }
