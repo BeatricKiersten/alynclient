@@ -120,7 +120,7 @@ Semua field ditulis berurutan sebagai: `[opcode u8] [viewid u16] ...`.
 
 | Opcode | Layout setelah opcode |
 |---|---|
-| `1 CREATE` | `uint16 view`, `uint8 interactive`, `float x`, `float y`, `float w`, `float h`, `string32 html` |
+| `1 CREATE` | `uint16 view`, `uint8 interactive`, `float x`, `float y`, `float w`, `float h`, `string32 html`, `uint8 state` (opsional, default `0`) |
 | `2 DESTROY` | `uint16 view` |
 | `3 VISIBLE` | `uint16 view`, `uint8 visible` |
 | `4 EXECUTE` | `uint16 view`, `string32 js` |
@@ -144,6 +144,7 @@ html="<h1>Halo</h1>"`:
 | 16 | float | `0.6` |
 | 20 | uint32 | `14` (panjang html) |
 | 24 | bytes | `<h1>Halo</h1>` |
+| 38 | uint8 | `0` (state: `0`=shared, `1`=static — opsional, default `0`) |
 
 Nilai `uint8` untuk boolean selalu `1` (true) atau `0` (false). Koordinat
 `x, y, w, h` **ternormalisasi (0.0–1.0)** terhadap ukuran layar/container;
@@ -174,7 +175,7 @@ berhasil dikirim), dan otomatis memanggil `BS_Delete`.
 
 | Fungsi | Keterangan |
 |---|---|
-| `Web_Create(playerid, viewid, const html[], Float:x=0.0, Float:y=0.0, Float:w=1.0, Float:h=1.0, bool:interactive=true)` | Membuat atau **mengganti** view. `html` boleh dokumen lengkap atau fragmen. |
+| `Web_Create(playerid, viewid, const html[], Float:x=0.0, Float:y=0.0, Float:w=1.0, Float:h=1.0, bool:interactive=true, bool:staticview=false)` | Membuat atau memperbarui view. `html` boleh dokumen lengkap atau fragmen. `staticview=true` = WebView **dedicated** yang di-pin ke viewid itu (state DOM/JS bertahan, cocok untuk HUD/map yang di-update via `Web_Send`); default = **shared**, meminjam WebView dari pool yang sudah di-warm-up (state dibuang saat `Web_Destroy`). |
 | `Web_Destroy(playerid, viewid)` | Menghancurkan view dan membebaskan konten WebView-nya. |
 | `Web_DestroyAll(playerid)` | Menghancurkan seluruh view milik player. |
 | `Web_Show(playerid, viewid, bool:show=true)` | Tampilkan/sembunyikan tanpa me-reload HTML. |
@@ -184,8 +185,26 @@ berhasil dikirim), dan otomatis memanggil `BS_Delete`.
 | `Web_Send(playerid, viewid, const event[], const payload[])` | Mengirim event ke `alynweb.on(event, cb)` di JS. |
 | `Web_Pause(playerid, bool:paused=true)` | Menjeda/memulai timer & rendering WebView player. |
 
-`viewid` dipilih server, rentang **1–65535** (`uint16`). Klien hanya merender
-**satu view pada satu waktu** — membuat view baru akan menggantikan yang lama.
+`viewid` dipilih server, rentang **1–65535** (`uint16`). Klien mendukung
+**banyak view hidup bersamaan** — tiap view punya WebView sendiri dan di-address
+per `viewid`. Ada dua jenis view (flag `state` di opcode CREATE):
+
+- **Shared** (`state=0`, default): WebView diambil dari pool kecil yang sudah
+  di-warm-up saat loading screen, jadi membuka panel cepat. Saat
+  `Web_Destroy(viewid)` WebView dikosongkan dan dikembalikan ke pool (state JS
+  dibuang). Cocok untuk menu/dialog interaktif.
+- **Static/dedicated** (`state=1`, via `Web_Create(..., staticview=true)`):
+  WebView khusus yang di-pin ke viewid itu, dibuat hanya saat diminta server,
+  tidak pernah masuk pool. DOM + state JS-nya **bertahan** saat
+  `Web_Show(false)` — sempurna untuk HUD non-interaktif (peta, statistik) yang
+  cukup di-refresh tiap ~1 menit dengan `Web_Send`/`Web_Execute` tanpa reload.
+  Dihancurkan hanya oleh `Web_Destroy(viewid)` / `Web_DestroyAll()`.
+
+Catatan performa: tiap WebView = satu renderer Chromium. View yang tersembunyi
+otomatis di-pause (tidak menggambar). Karena static view dibuat lazy tanpa
+batas keras, jumlah view aktif dicatat di logcat (`WebUI: create: static view
+N (active: N)`) supaya bisa dipantau — jangan buat puluhan view static
+bersamaan di perangkat kelas bawah.
 
 ### 5.1 Contoh penggunaan
 

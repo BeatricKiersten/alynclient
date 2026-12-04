@@ -73,12 +73,20 @@ forward OnWebClosed(playerid, viewid);
  * x/y/w/h are normalized screen coordinates (0.0 - 1.0).
  * interactive = false lets touches pass through to the game controls.
  *
+ * staticview = true: the view gets a DEDICATED WebView pinned to this viewid.
+ *   Its DOM/JS state survives Web_Show(false) — perfect for HUD-like panels
+ *   (map, stats) that the server refreshes every minute with Web_Send() or
+ *   Web_Execute() instead of reloading the whole page. Destroyed only by
+ *   Web_Destroy(viewid) / Web_DestroyAll().
+ * staticview = false (default): the view borrows a WebView from a pre-warmed
+ *   pool. Fast to open, and its state is discarded on Web_Destroy.
+ *
  * Client quirk handled here: the CREATE opcode alone leaves the view
  * invisible (the client's WebUI.create() defaults visible=false), so this
  * always sends VISIBLE right after CREATE. You never need to call
  * Web_Show() after Web_Create() — only to hide it again.
  */
-stock Web_Create(playerid, viewid, const html[], Float:x = 0.0, Float:y = 0.0, Float:w = 1.0, Float:h = 1.0, bool:interactive = true)
+stock Web_Create(playerid, viewid, const html[], Float:x = 0.0, Float:y = 0.0, Float:w = 1.0, Float:h = 1.0, bool:interactive = true, bool:staticview = false)
 {
     new BitStream:bs = BS_New();
 
@@ -90,6 +98,9 @@ stock Web_Create(playerid, viewid, const html[], Float:x = 0.0, Float:y = 0.0, F
     BS_WriteFloat(bs, w);
     BS_WriteFloat(bs, h);
     BS_WriteString32(bs, html);
+    // trailing state flag: 0 = shared (default), 1 = static/dedicated.
+    // Old clients ignore this byte, so it stays backward compatible.
+    BS_WriteUint8(bs, staticview ? 1 : 0);
 
     new result = PR_SendRPC(bs, playerid, ALYNWEB_RPC_S2C);
 

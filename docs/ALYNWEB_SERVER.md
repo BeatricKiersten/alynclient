@@ -107,7 +107,7 @@ public OnWebClosed(playerid, viewid)
 
 | Fungsi | Fungsi |
 |---|---|
-| `Web_Create(playerid, viewid, html[], x, y, w, h, interactive)` | Bikin view **dan otomatis menampilkannya** (bug client CREATE-tidak-show sudah ditangani di sini). Koordinat 0.0–1.0 dari layar. |
+| `Web_Create(playerid, viewid, html[], x, y, w, h, interactive, staticview=false)` | Bikin view **dan otomatis menampilkannya** (bug client CREATE-tidak-show sudah ditangani di sini). Koordinat 0.0–1.0 dari layar. `staticview=true` = WebView dedicated di-pin ke viewid (state JS bertahan, update via `Web_Send`); default = shared dari pool warm-up. |
 | `Web_Show(playerid, viewid, bool)` | Tampil/sembunyi tanpa reload. |
 | `Web_SetBounds(playerid, viewid, x, y, w, h)` | Pindah/resize **tanpa reload** (state JS tetap). Bagus untuk animasi buka/tutup. |
 | `Web_SetInteractive(playerid, viewid, bool)` | `false` = display-only (render tapi sentuhan tembus ke game). |
@@ -119,7 +119,13 @@ public OnWebClosed(playerid, viewid)
 | `AlynWeb_AppendShim(html[])` | Tambah shim JS ke halaman yang kamu bangun (WAJIB, lihat §3). |
 
 Catatan:
-- Client merender **satu view pada satu waktu**; id valid 1–65535.
+- Client mendukung **banyak view bersamaan**, tiap view dikontrol per `viewid`;
+  id valid 1–65535. View **shared** (default) meminjam WebView dari pool yang
+  sudah di-warm-up — cepat dibuka, state dibuang saat destroy. View **static**
+  (`staticview=true`) dapat WebView dedicated yang state DOM/JS-nya bertahan;
+  ideal untuk HUD/peta non-interaktif yang di-refresh tiap menit pakai
+  `Web_Send` (tanpa reload). Tiap static view = 1 renderer Chromium, jadi
+  jangan berlebihan di device kelas bawah.
 - Nama event maks 63 karakter; payload maks 8192 karakter
   (`ALYNWEB_MAX_PAYLOAD - 1`).
 
@@ -210,8 +216,13 @@ Di produksi (gamemode `Reactive`):
 | `/testui toll` | Paksa buka panel toll asli (lewati cek Floo/saldo/driver). |
 
 Panel toll produksi **otomatis terbuka** saat masuk area gerbang tol
-(mobil, bukan Floo, saldo e-toll > 0). Alasan skip ter-log via `TollWeb_Skip`:
-`belum login`, `bukan driver`, `floo auto-toll`, `saldo etoll 0`.
+(mobil, bukan Floo, saldo e-toll > 0, **kendaraan mendekat ke palang**).
+Area berupa sphere radius 10, jadi tanpa cek arah panel ikut muncul saat mobil
+lewat dari arah keluar/menjauh — lalu tombol bayar gagal dengan pesan
+"Kamu tidak dekat gerbang toll". `TollWeb_IsApproaching()` memakai dot product
+velocity kendaraan terhadap vektor ke `TollGatePoint`; diam (antre) diizinkan.
+Alasan skip ter-log via `TollWeb_Skip`: `belum login`, `bukan driver`,
+`arah menjauh`, `floo auto-toll`, `saldo etoll 0`.
 
 **Klakson dan `/paytoll` tetap berfungsi** untuk client non-AlynWeb —
 jalur lama tidak dihapus.
