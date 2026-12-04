@@ -412,13 +412,20 @@ Pola yang dipakai `hbetest.pwn` (dan harus dipakai HUD berikutnya):
    relatif ke **lebar**, bukan tinggi (`padding:0 2% 3% 0` pada box 481×115
    menghasilkan padding-bottom 14.4 px, bukan 3.5 px). Jangkar scale ikut
    naik dan **bagian atas dock terpotong**. Pakai px: `padding:0 2% 6px 0`.
-2. JS `fit()`: `d.style.transform='none'` → ukur `offsetWidth/offsetHeight`
-   → `s = min(1, clientWidth*0.96/offsetWidth, (clientHeight-8)/offsetHeight)`
-   → `transform:scale(s)`. Panggil saat load, `resize`, dan setelah
+2. JS `fit()`: `d.style.transform='none'` → ukur `max(offsetWidth,scrollWidth)`
+   dan `max(offsetHeight,scrollHeight)` →
+   `s = min(1, clientWidth*0.96/w, (clientHeight-8)/h)` →
+   `transform:scale(s)`. Panggil saat load, `resize`, dan setelah
    `alynweb.emit('ready')`. Abaikan bila body belum ter-layout
    (`clientWidth<8 || clientHeight<16`) — kalau tidak, `s` jadi 0 dan dock
    hilang. Hasilnya dock selalu utuh di dalam box (uniform shrink, bukan
    reflow), di portrait maupun landscape.
+3. **Blok teks harus bisa menyusut**: `#l{flex:1 1 0;min-width:0}` + `#rt{flex:0 0 auto}`
+   + ellipsis, ring 26 px, gap 5 px. Tanpa ini, pada box sempit (`w=40%`)
+   isi `#r` (teks + 4 ring + 2 bar) meluber ke kanan dan **1–2 ring/bar
+   terpotong** — gejala "muncul cuma setengah". Scaling saja TIDAK bisa
+   memperbaiki overflow ke kanan karena jangkarnya di tepi kanan box.
+   Ukur `scrollWidth` tetap dipakai sebagai jaga-jaga.
 3. Box menentukan **ukuran maksimum di layar**: tinggi box ≈ `s × tinggi
    natural dock` (dock ≈ 80 CSS px). Karena tinggi yang membatasi, tinggi
    dock di layar ≈ `box_height - 8px` (CSS), berapa pun tinggi naturalnya.
