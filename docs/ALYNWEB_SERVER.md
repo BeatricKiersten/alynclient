@@ -392,6 +392,34 @@ HTML tampil di belakang radar/textdraw/tombol pukul & sprint
   itu titik pertama yang perlu dicek.
 - Bitmap dibatasi ~2 MP per view (RGBA). Satu HUD biasanya < 2 MB.
 
+### Ukuran & posisi (WAJIB untuk HUD)
+
+Fakta terukur di device uji (720×1600 @density 300, game **landscape**):
+
+- Content view game ≈ **1555×720 px**, dpr **1.875** → CSS viewport layar
+  hanya ≈ **829×384**. Halaman di dalam WebView offscreen di-layout dengan
+  `innerWidth/innerHeight` = **bounds × ukuran view ÷ dpr** (contoh bounds
+  0.58×0.30 → `481×115` CSS).
+- Jadi elemen CSS setinggi ~100 px tampil ≈ **26% tinggi layar** — dock yang
+  wajar di portrait akan terlihat "besar sekali" di landscape.
+- Navigation bar **overlay** di `y 692..720` (≈ 0.961..1.0). Bounds yang
+  mentok `y + h = 1.0` pasti **kepotong**. Sisakan ≤ 0.95.
+
+Pola yang dipakai `hbetest.pwn` (dan harus dipakai HUD berikutnya):
+
+1. CSS: `#d{transform-origin:100% 100%}` + body flex kanan-bawah.
+2. JS `fit()`: `d.style.transform='none'` → ukur `offsetWidth/offsetHeight`
+   → `s = min(1, clientWidth*0.98/offsetWidth, clientHeight*0.97/offsetHeight)`
+   → `transform:scale(s)`. Panggil saat load, `resize`, dan setelah
+   `alynweb.emit('ready')`. Hasilnya dock selalu utuh di dalam box (uniform
+   shrink, bukan reflow), di portrait maupun landscape.
+3. Box menentukan **ukuran maksimum di layar**: tinggi box ≈ `s × tinggi
+   natural dock`. Default HBE: `x 0.40 y 0.81 w 0.58 h 0.14` (bottom 0.95).
+4. Tuning live tanpa rebuild: `/hbe bounds <x> <y> <w> <h>` (persen layar,
+   boleh desimal) → `Web_SetBounds`; halaman auto-refit karena `resize`.
+   Contoh: default `/hbe bounds 40 81 58 14`, lebih kecil
+   `/hbe bounds 52 84 46 11`, paling kecil `/hbe bounds 60 86 38 9`.
+
 ### Cara uji (testserver)
 
 | Command | Fungsi |
@@ -399,6 +427,7 @@ HTML tampil di belakang radar/textdraw/tombol pukul & sprint
 | `/hbe` | HUD otomatis tampil saat spawn, default **mode TEXTURE** (view 60000). |
 | `/hbe hp 40` | Update stat → capture baru → texture ter-update. |
 | `/hbe mode` | A/B test tanpa rebuild APK: ganti **TEXTURE (60000)** ↔ **WEBVIEW (44)**. |
+| `/hbe bounds 40 81 58 14` | Tuning posisi/ukuran box live (persen layar); halaman auto-fit. |
 | `/hudtex` | Kill switch client: toggle gambar offscreen HUD (ON/OFF). |
 
 Kalau `mode TEXTURE` tidak tampil: cek logcat tag `OffscreenHud`
