@@ -437,6 +437,18 @@ Pola yang dipakai `hbetest.pwn` (dan harus dipakai HUD berikutnya):
    Contoh: default `/hbe bounds 40 75 58 20`, lebih kecil
    `/hbe bounds 45 81 50 14`, paling kecil `/hbe bounds 50 85 44 11`.
 
+5. **Viewport WAJIB di-pin ulang setiap bitmap berubah** (fix client
+   `OffscreenHud`). Halaman di-layout dalam CSS px, bitmap capture dalam px
+   fisik: `width(CSS) × dpr == bitmapW`. Kalau meta viewport hanya dipasang
+   sekali saat `loadHtml` (ukuran bounds pertama), `Web_SetBounds` berikutnya
+   hanya mengecilkan bitmap — halaman tetap selebar bounds lama dan **tepi
+   kanan kepotong** (persis: ring stress/stamina & bar armor hilang).
+   `OffscreenHud` sekarang (a) menulis ulang meta setiap ukuran bitmap
+   berubah, (b) mengkalibrasi `dpr` dari `window.devicePixelRatio` halaman
+   (bukan `DisplayMetrics.density`), dan (c) menambah capture susulan
+   `bounds-settle` karena relayout Chromium asinkron. Verifikasi dari logcat:
+   `calibrate ... rendered=... bitmapW=... ok` (bukan `MISMATCH`).
+
 ### Cara uji (testserver)
 
 | Command | Fungsi |

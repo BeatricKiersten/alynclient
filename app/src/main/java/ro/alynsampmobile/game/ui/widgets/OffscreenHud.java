@@ -174,6 +174,22 @@ public class OffscreenHud {
         boolean destroyed = false;
         boolean cssLogged = false;
 
+        /**
+         * CSS width pinned in the page's meta viewport. The offscreen page is
+         * laid out in CSS px while the captured bitmap is in physical px, so
+         * the meta width MUST be re-derived every time the bitmap size
+         * changes. Pinning it once at load makes the page stay as wide as the
+         * FIRST bounds; any later Web_SetBounds then only shrinks the capture
+         * bitmap and the right edge of the page (HUD bars, rings) is cut off.
+         */
+        int viewportCssW = 0;
+
+        /** devicePixelRatio reported by the page itself (0 = not measured yet). */
+        float pageDpr = 0.0f;
+
+        /** Guard so a stubborn page cannot trigger an endless calibrate loop. */
+        int viewportFix = 0;
+
         final List<String> queuedJs = new ArrayList<>();
 
         Entry(int id, float x, float y, float w, float h) {
@@ -206,6 +222,12 @@ public class OffscreenHud {
             settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
             settings.setSupportZoom(false);
             settings.setBuiltInZoomControls(false);
+            // Honor the page's meta viewport deterministically. Its default is
+            // device/OEM dependent, which is how a page can end up laid out at
+            // the full SCREEN width while this view (and its capture bitmap)
+            // are much smaller — the classic "right edge clipped" symptom.
+            settings.setUseWideViewPort(true);
+            settings.setLoadWithOverviewMode(false);
             settings.setMediaPlaybackRequiresUserGesture(true);
             settings.setOffscreenPreRaster(false);
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -225,6 +247,7 @@ public class OffscreenHud {
                     pageReady = true;
                     flushQueuedJs();
                     logCssViewport();
+                    calibrateViewport();
                     scheduleCapture(140L, "loaded");
                     // Second pass: fonts/layout/gradients sometimes settle a
                     // little later on low-end WebView builds.
@@ -246,11 +269,27 @@ public class OffscreenHud {
             w = nw;
             h = nh;
 
+            int prevW = bitmapW, prevH = bitmapH;
             recomputeBitmapSize();
+            boolean sizeChanged = bitmapW != prevW || bitmapH != prevH;
             applyLayout();
 
+            if (sizeChanged && pageReady) {
+                // The page keeps the CSS width it was laid out with unless the
+                // meta viewport is rewritten. Without this, shrinking the box
+                // only shrinks the capture bitmap and the right side of the
+                // page is clipped (missing bars / rings).
+                applyViewportForBitmap();
+                scheduleCalibrate(320L);
+            }
+
             if (geometryChanged && pageReady) {
-                scheduleCapture(90L, "bounds");
+                // Layout in Chromium is asynchronous: the first capture can
+                // still hold the previous layout. A late "settle" capture
+                // makes the new bounds visible even if the first frame was
+                // stale.
+                scheduleCapture(120L, "bounds");
+                scheduleCapture(480L, "bounds-settle");
             }
         }
 
@@ -296,6 +335,8 @@ public class OffscreenHud {
             pageReady = false;
             cssLogged = false;
             queuedJs.clear();
+            viewportCssW = 0;
+            viewportFix = 0;
 
             // Re-measure now that the activity is laid out (the entry may have
             // been created while the content view still had size 0).
@@ -307,16 +348,100 @@ public class OffscreenHud {
             // laid out ~1.7x too wide, so it looks zoomed and is clipped on the
             // right. Pin the layout width to this view's exact CSS width; when
             // device-width already resolves correctly this is a no-op.
-            float density = activity.getResources().getDisplayMetrics().density;
+            // Prefer the dpr the page itself reported (Chromium's real device
+            // pixel ratio); DisplayMetrics.density can disagree and then the
+            // page is laid out wider than the bitmap.
+            float density = pageDpr > 0.0f
+                    ? pageDpr
+                    : activity.getResources().getDisplayMetrics().density;
             if (density > 0.0f && html != null) {
                 int cssW = Math.max(1, Math.round(bitmapW / density));
                 html = html.replaceAll("(?i)width\\s*=\\s*device-width", "width=" + cssW);
+                viewportCssW = cssW;
             }
 
             webView.loadDataWithBaseURL(BASE_URL, html, "text/html", "UTF-8", null);
             Log.i(TAG, "loadHtml view=" + id + " html=" + (html == null ? 0 : html.length())
                     + " bytes, view " + webView.getWidth() + "x" + webView.getHeight()
-                    + " -> bitmap " + bitmapW + "x" + bitmapH);
+                    + " -> bitmap " + bitmapW + "x" + bitmapH + " vpW=" + viewportCssW);
+        }
+
+        /**
+         * Pin the page's meta viewport so that the CSS layout exactly matches
+         * the capture bitmap: width(CSS) * dpr == bitmapW. Called on load,
+         * after any bitmap resize and whenever the page reports a mismatch.
+         */
+        void applyViewportForBitmap() {
+            if (destroyed) return;
+
+            float dpr = pageDpr > 0.0f
+                    ? pageDpr
+                    : activity.getResources().getDisplayMetrics().density;
+            if (dpr <= 0.0f) return;
+
+            int cssW = Math.max(1, Math.round(bitmapW / dpr));
+            viewportCssW = cssW;
+
+            // Rewriting the meta makes Chromium re-lay out the page at the new
+            // width; the page's own resize listener then re-runs its fit().
+            String js = "(function(){var w=" + cssW + ";"
+                    + "var m=document.querySelector('meta[name=\"viewport\"]');"
+                    + "if(!m){m=document.createElement('meta');m.name='viewport';"
+                    + "(document.head||document.documentElement).appendChild(m);}"
+                    + "m.setAttribute('content','width='+w+',initial-scale=1,user-scalable=no');"
+                    + "var f=window.fit;if(typeof f==='function'){try{f();}catch(e){}}"
+                    + "})();";
+            webView.evaluateJavascript(js, null);
+            Log.i(TAG, "viewport view=" + id + " cssW=" + cssW + " bitmap=" + bitmapW + "x" + bitmapH
+                    + " dpr=" + dpr);
+        }
+
+        /**
+         * Ask the page which dpr Chromium actually uses and check that the
+         * rendered width (innerWidth * dpr) equals the bitmap width. If not,
+         * rewrite the meta viewport and capture again. Run after load and let
+         * the first layout settle.
+         */
+        void calibrateViewport() {
+            if (destroyed) return;
+            webView.evaluateJavascript(
+                    "[window.innerWidth,window.innerHeight,window.devicePixelRatio].join('|')",
+                    value -> {
+                        if (destroyed || value == null) return;
+                        String[] p = value.replaceAll("\\\"", "").split("\\|");
+                        if (p.length < 3) return;
+                        try {
+                            int innerW = (int) Math.round(Double.parseDouble(p[0]));
+                            float dpr = (float) Double.parseDouble(p[2]);
+                            if (dpr > 0.0f && !Float.isNaN(dpr) && !Float.isInfinite(dpr)) {
+                                pageDpr = dpr;
+                            }
+                            int rendered = Math.round(innerW * dpr);
+                            Log.i(TAG, "calibrate view=" + id + " innerW=" + innerW
+                                    + " dpr=" + dpr + " rendered=" + rendered
+                                    + " bitmapW=" + bitmapW
+                                    + (Math.abs(rendered - bitmapW) > 2 ? " MISMATCH" : " ok"));
+                            if (Math.abs(rendered - bitmapW) > 2) {
+                                if (viewportFix < 2) {
+                                    viewportFix++;
+                                    applyViewportForBitmap();
+                                    scheduleCapture(240L, "calibrate");
+                                    scheduleCalibrate(320L);
+                                }
+                            }
+                        } catch (Exception ignored) {
+                        }
+                    });
+        }
+
+        /** Re-check the viewport once the page had time to re-lay out. */
+        void scheduleCalibrate(long delayMs) {
+            if (destroyed) return;
+            webView.postDelayed(() -> {
+                if (!destroyed && pageReady && visible) {
+                    calibrateViewport();
+                }
+            }, delayMs);
         }
 
         void executeJs(String js) {
