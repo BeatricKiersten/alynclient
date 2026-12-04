@@ -494,6 +494,13 @@ public class WebUI {
         return value * activity.getResources().getDisplayMetrics().density;
     }
 
+    private boolean isInternalUrl(String url) {
+        return url != null
+                && (url.startsWith("about:")
+                || url.startsWith("data:")
+                || url.startsWith(BASE_URL));
+    }
+
     /**
      * One live overlay: a touch-gating frame at the view's bounds containing
      * the WebView and its "Loading..." placeholder.
