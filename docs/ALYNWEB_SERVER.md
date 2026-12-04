@@ -420,14 +420,15 @@ Pola yang dipakai `hbetest.pwn` (dan harus dipakai HUD berikutnya):
    hilang. Hasilnya dock selalu utuh di dalam box (uniform shrink, bukan
    reflow), di portrait maupun landscape.
 3. Box menentukan **ukuran maksimum di layar**: tinggi box ≈ `s × tinggi
-   natural dock` (dock ≈ 80 CSS px). Default HBE: `x 0.40 y 0.81 w 0.58
-   h 0.14` (bottom 0.95) → `s ≈ 0.58`, dock ≈ 271×46 CSS ≈ **508×86 px**
-   pada content view 1555×720 (sebelumnya tanpa fit: 902×188 px = besar &
-   kepotong).
+   natural dock` (dock ≈ 80 CSS px). Karena tinggi yang membatasi, tinggi
+   dock di layar ≈ `box_height - 8px` (CSS), berapa pun tinggi naturalnya.
+   Default HBE: `x 0.40 y 0.75 w 0.58 h 0.20` (bottom 0.95) → dock ≈
+   **709×129 px** pada content view 1555×720. Contoh lebih kecil: `h 0.14`
+   → **508×86 px**.
 4. Tuning live tanpa rebuild: `/hbe bounds <x> <y> <w> <h>` (persen layar,
    boleh desimal) → `Web_SetBounds`; halaman auto-refit karena `resize`.
-   Contoh: default `/hbe bounds 40 81 58 14`, lebih kecil
-   `/hbe bounds 52 84 46 11`, paling kecil `/hbe bounds 60 86 38 9`.
+   Contoh: default `/hbe bounds 40 75 58 20`, lebih kecil
+   `/hbe bounds 45 81 50 14`, paling kecil `/hbe bounds 50 85 44 11`.
 
 ### Cara uji (testserver)
 
@@ -436,7 +437,7 @@ Pola yang dipakai `hbetest.pwn` (dan harus dipakai HUD berikutnya):
 | `/hbe` | HUD otomatis tampil saat spawn, default **mode TEXTURE** (view 60000). |
 | `/hbe hp 40` | Update stat → capture baru → texture ter-update. |
 | `/hbe mode` | A/B test tanpa rebuild APK: ganti **TEXTURE (60000)** ↔ **WEBVIEW (44)**. |
-| `/hbe bounds 40 81 58 14` | Tuning posisi/ukuran box live (persen layar); halaman auto-fit. |
+| `/hbe bounds 40 75 58 20` | Tuning posisi/ukuran box live (persen layar); halaman auto-fit. |
 | `/hudtex` | Kill switch client: toggle gambar offscreen HUD (ON/OFF). |
 
 Kalau `mode TEXTURE` tidak tampil: cek logcat tag `OffscreenHud`
