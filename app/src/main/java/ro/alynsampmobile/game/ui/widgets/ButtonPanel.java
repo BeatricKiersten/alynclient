@@ -77,6 +77,15 @@ public class ButtonPanel {
         return buttonpanel_layout.getVisibility() == View.VISIBLE;
     }
 
+    /**
+     * Root view of the button panel. Used by WebUI to insert the static
+     * (dedicated HUD) WebView host right BELOW this view, so the buttons are
+     * drawn on top of a static panel and stay clickable.
+     */
+    public View getRootView() {
+        return buttonpanel_layout;
+    }
+
     public void show(boolean z) {
         buttonpanel_layout.setVisibility(z ? View.VISIBLE : View.GONE);
     }

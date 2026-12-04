@@ -10,6 +10,7 @@ import android.util.Log;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
@@ -112,8 +113,19 @@ public class WebUI {
     private final Activity activity;
     private final Listener listener;
 
-    /** Full-screen host; only visible while at least one view is visible. */
-    private final FrameLayout container;
+    /**
+     * View that must stay visually ABOVE static views (the in-game
+     * ButtonPanel). Static views are hosted in {@link #backHost}, inserted
+     * right before this view, so a HUD panel renders behind the on-screen
+     * buttons while the buttons keep receiving touches. Null in the launcher.
+     */
+    private final View controlsView;
+
+    /** Topmost host: shared/pooled views (menus, dialogs, interactive UI). */
+    private final FrameLayout frontHost;
+
+    /** Lazy host below the game controls: static/dedicated HUD views. */
+    private FrameLayout backHost;
 
     /** All live views by viewid (both shared and static). */
     private final Map<Integer, ViewEntry> views = new HashMap<>();
@@ -124,24 +136,75 @@ public class WebUI {
     private boolean warmedUp = false;
 
     public WebUI(Activity activity, Listener listener) {
+        this(activity, listener, null);
+    }
+
+    /**
+     * @param controlsView view that must stay visually above static views
+     *                     (the in-game ButtonPanel); static views then render
+     *                     behind it while remaining touch-through. Pass null
+     *                     when there are no such controls (launcher).
+     */
+    public WebUI(Activity activity, Listener listener, View controlsView) {
         this.activity = activity;
         this.listener = listener;
+        this.controlsView = controlsView;
 
-        container = new FrameLayout(activity);
-        container.setVisibility(View.GONE);
+        frontHost = new FrameLayout(activity);
+        frontHost.setVisibility(View.GONE);
+        attachBoundsListener(frontHost);
+        activity.addContentView(frontHost, new FrameLayout.LayoutParams(-1, -1));
+    }
 
+    /**
+     * Creates (once) the host used by static views and inserts it into the
+     * activity content frame RIGHT BEFORE the game controls. Z-order becomes:
+     *
+     *   game surface < static WebViews < ButtonPanel < other overlays < shared
+     *   WebViews
+     *
+     * so buttons (punch, etc.) are drawn on top of a static panel and stay
+     * clickable, while the panel itself is still visible.
+     */
+    private FrameLayout ensureBackHost() {
+        if (backHost != null) return backHost;
+
+        backHost = new FrameLayout(activity);
+        backHost.setVisibility(View.GONE);
+        attachBoundsListener(backHost);
+
+        ViewGroup content = (ViewGroup) activity.findViewById(android.R.id.content);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-1, -1);
+        if (content != null) {
+            int index = content.getChildCount();
+            if (controlsView != null) {
+                int controls = content.indexOfChild(controlsView);
+                if (controls >= 0) index = controls;
+            }
+            // Never place the static host above the shared host.
+            int front = content.indexOfChild(frontHost);
+            if (front >= 0 && front < index) index = front;
+            content.addView(backHost, index, lp);
+        } else {
+            activity.addContentView(backHost, lp);
+        }
+        Log.i(TAG, "back host inserted below game controls");
+        return backHost;
+    }
+
+    private void attachBoundsListener(FrameLayout host) {
         // Re-apply normalized bounds when the host is (re)laid out, e.g. the
         // first layout pass after addContentView or a screen-size change.
-        container.addOnLayoutChangeListener((v, left, top, right, bottom,
+        host.addOnLayoutChangeListener((v, left, top, right, bottom,
                 oldLeft, oldTop, oldRight, oldBottom) -> {
             if (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop) {
                 for (ViewEntry entry : views.values()) {
-                    applyBounds(entry);
+                    if (entry.host == host) {
+                        applyBounds(entry);
+                    }
                 }
             }
         });
-
-        activity.addContentView(container, new FrameLayout.LayoutParams(-1, -1));
     }
 
     public boolean isVisible() {
@@ -175,7 +238,7 @@ public class WebUI {
             }
         } else if (state == STATE_STATIC) {
             // Dedicated WebView, created on demand and pinned to this id.
-            entry = new ViewEntry(id, true);
+            entry = new ViewEntry(id, true, ensureBackHost());
             views.put(id, entry);
             Log.i(TAG, "create: static view " + id + " (active: " + (views.size()) + ")");
         } else {
@@ -185,7 +248,7 @@ public class WebUI {
                 entry.webView.setViewId(id);
                 Log.i(TAG, "create: shared view " + id + " from warm pool");
             } else {
-                entry = new ViewEntry(id, false);
+                entry = new ViewEntry(id, false, frontHost);
                 Log.i(TAG, "create: shared view " + id + " (pool empty, created cold)");
             }
             views.put(id, entry);
@@ -222,12 +285,18 @@ public class WebUI {
 
     /**
      * Toggles whether a view swallows touches. When false the page is
-     * display-only: it stays on top (and stays visible), but every touch
-     * falls through to the game/launcher view underneath.
+     * display-only: it stays visible, but every touch falls through to the
+     * game/launcher view underneath.
+     *
+     * Static/dedicated views are always display-only: they live below the
+     * game controls, so letting them capture touches would make the punch /
+     * movement buttons unresponsive. The server flag is ignored for them.
      */
     public void setInteractive(int id, boolean interactive) {
         ViewEntry entry = views.get(id);
         if (entry == null) return;
+
+        if (entry.dedicated) interactive = false;
 
         entry.interactive = interactive;
         entry.frame.setInteractive(interactive);
@@ -236,8 +305,8 @@ public class WebUI {
     }
 
     private void applyBounds(ViewEntry entry) {
-        int cw = container.getWidth();
-        int ch = container.getHeight();
+        int cw = entry.host.getWidth();
+        int ch = entry.host.getHeight();
         if (cw <= 0 || ch <= 0) return; // retried by the layout listener
 
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
@@ -280,11 +349,18 @@ public class WebUI {
 
         ViewEntry entry;
         while ((entry = sharedPool.poll()) != null) {
-            container.removeView(entry.frame);
+            frontHost.removeView(entry.frame);
             entry.webView.destroy();
         }
 
-        container.setVisibility(View.GONE);
+        frontHost.setVisibility(View.GONE);
+
+        if (backHost != null) {
+            if (backHost.getParent() instanceof ViewGroup) {
+                ((ViewGroup) backHost.getParent()).removeView(backHost);
+            }
+            backHost.setVisibility(View.GONE);
+        }
     }
 
     public void setVisible(int id, boolean show) {
@@ -309,25 +385,33 @@ public class WebUI {
             entry.placeholder.setVisibility(View.VISIBLE);
         }
 
-        updateContainerVisibility();
+        updateHostVisibility();
     }
 
-    private void updateContainerVisibility() {
-        boolean any = false;
+    /** Shows/hides both hosts independently; an empty host stays GONE. */
+    private void updateHostVisibility() {
+        boolean front = false;
+        boolean back = false;
         for (ViewEntry entry : views.values()) {
-            if (entry.visible) {
-                any = true;
-                break;
+            if (!entry.visible) continue;
+            if (entry.host == backHost) {
+                back = true;
+            } else {
+                front = true;
             }
         }
-        container.setVisibility(any ? View.VISIBLE : View.GONE);
+
+        frontHost.setVisibility(front ? View.VISIBLE : View.GONE);
+        if (backHost != null) {
+            backHost.setVisibility(back ? View.VISIBLE : View.GONE);
+        }
     }
 
     private void releaseEntry(ViewEntry entry) {
         entry.visible = false;
         entry.loadPending = false;
         if (entry.placeholderTimeout != null) {
-            container.removeCallbacks(entry.placeholderTimeout);
+            entry.host.removeCallbacks(entry.placeholderTimeout);
             entry.placeholderTimeout = null;
         }
         entry.placeholder.setVisibility(View.GONE);
@@ -337,7 +421,7 @@ public class WebUI {
             // Static views are never shared: destroy the WebView for real so
             // its DOM/memory is released.
             views.remove(entry.id);
-            container.removeView(entry.frame);
+            entry.host.removeView(entry.frame);
             entry.webView.stopLoading();
             entry.webView.destroy();
             entry.id = -1;
@@ -352,7 +436,7 @@ public class WebUI {
             sharedPool.offer(entry);
         }
 
-        updateContainerVisibility();
+        updateHostVisibility();
     }
 
     public void loadHtml(int id, String html) {
@@ -367,7 +451,7 @@ public class WebUI {
         // Safety net: if onPageFinished never fires (broken page, renderer
         // hiccup) the placeholder must not stay on screen forever.
         if (entry.placeholderTimeout != null) {
-            container.removeCallbacks(entry.placeholderTimeout);
+            entry.host.removeCallbacks(entry.placeholderTimeout);
         }
         final ViewEntry finalEntry = entry;
         entry.placeholderTimeout = () -> {
@@ -379,7 +463,7 @@ public class WebUI {
             }
             finalEntry.placeholderTimeout = null;
         };
-        container.postDelayed(entry.placeholderTimeout, 5000);
+        entry.host.postDelayed(entry.placeholderTimeout, 5000);
 
         if (entry.visible) {
             entry.placeholder.setVisibility(View.VISIBLE);
@@ -464,7 +548,7 @@ public class WebUI {
         warmedUp = true;
 
         while (sharedPool.size() < SHARED_POOL_SIZE) {
-            ViewEntry entry = new ViewEntry(-1, false);
+            ViewEntry entry = new ViewEntry(-1, false, frontHost);
             sharedPool.offer(entry);
             // Force the renderer to spin up now, hidden behind the loading screen.
             entry.webView.loadDataWithBaseURL(BASE_URL, "<html><body></body></html>",
@@ -508,6 +592,7 @@ public class WebUI {
     private final class ViewEntry {
         int id;
         final boolean dedicated;
+        final FrameLayout host;
         final TouchFrame frame;
         final TimingWebView webView;
         final TextView placeholder;
@@ -520,9 +605,10 @@ public class WebUI {
 
         float boundsX = 0.0f, boundsY = 0.0f, boundsW = 1.0f, boundsH = 1.0f;
 
-        ViewEntry(int id, boolean dedicated) {
+        ViewEntry(int id, boolean dedicated, FrameLayout host) {
             this.id = id;
             this.dedicated = dedicated;
+            this.host = host;
 
             frame = new TouchFrame(activity);
             frame.setVisibility(View.GONE);
@@ -573,7 +659,7 @@ public class WebUI {
                                 + " ms");
                     }
                     if (ViewEntry.this.placeholderTimeout != null) {
-                        container.removeCallbacks(ViewEntry.this.placeholderTimeout);
+                        ViewEntry.this.host.removeCallbacks(ViewEntry.this.placeholderTimeout);
                         ViewEntry.this.placeholderTimeout = null;
                     }
                 }
@@ -596,7 +682,7 @@ public class WebUI {
             // the page has painted; it is not clickable, so touches fall through.
             frame.addView(webView, new FrameLayout.LayoutParams(-1, -1));
             frame.addView(placeholder, new FrameLayout.LayoutParams(-1, -1));
-            container.addView(frame, new FrameLayout.LayoutParams(-1, -1));
+            host.addView(frame, new FrameLayout.LayoutParams(-1, -1));
         }
     }
 

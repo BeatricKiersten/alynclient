@@ -78,7 +78,7 @@ public class UI implements ButtonPanel.Listener, Voice.Listener, Dialog.Listener
         scoreboard = new Scoreboard(samp, this);
         keyboard = new Keyboard(samp, this);
         wantedLevel = new WantedLevel(samp);
-        webUI = new WebUI(samp, this);
+        webUI = new WebUI(samp, this, buttonPanel.getRootView());
         // Pre-create the WebView (and its renderer) while the loading screen
         // is still up, so the first server-driven page doesn't pay the full
         // Chromium start-up (~1s on low-end devices).
