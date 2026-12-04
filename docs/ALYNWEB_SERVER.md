@@ -349,6 +349,86 @@ jalur lama tidak dihapus.
 
 ---
 
+## 7.1 EKSPERIMEN: offscreen HTML → texture ("Ultralight style")
+
+Tujuan: HTML tetap ditulis di server, tetapi **digambar di dalam frame game
+dan di BELAKANG widget sentuh native** (tombol pukul/sprint). Ini tidak bisa
+dilakukan WebView on-screen: `SurfaceView` game selalu berada di bawah
+hierarki View Android, jadi WebView (termasuk static/backHost) selalu di
+atas tombol native.
+
+### Arsitektur (khusus client `alyn_samp_v17_1`)
+
+```
+Web_Create/Web_Send (view id 60000..60999)
+        │
+        ▼
+OffscreenHud.java   WebView 1x1 di luar layar (software layer)
+        │           render HTML -> Bitmap (on demand, bukan tiap frame)
+        │  JNI: nativePush(id, w, h, ByteBuffer RGBA, bounds)
+        ▼
+HudTexture.cpp      RwImage -> RwRaster (upload di render thread)
+        │
+        ▼
+Render2dStuff hook  draw SEBELUM pass 2D game
+        │
+        ▼
+HTML tampil di belakang radar/textdraw/tombol pukul & sprint
+```
+
+### Aturan penting
+
+- **View id 60000–60999 dicadangkan** untuk jalur offscreen. Jangan pakai
+  untuk menu/dialog interaktif (tidak ada sentuhan & tidak ada event balik
+  ke server; halaman hanya digambar).
+- Semua id lain **tidak berubah** — tetap WebView on-screen (`WebUI`).
+  Panel toll/menu/dialog tidak tersentuh eksperimen ini.
+- Capture hanya saat halaman selesai load dan saat server mengirim
+  `Web_Send`/`Web_Execute` (plus beberapa capture susulan ~0.1–0.6 s).
+  Tidak ada render per frame; HUD statis-berubah aman. Animasi/video/CSS
+  transition berat **tidak** cocok.
+- Alpha bitmap WebView sudah premultiplied; `HudTexture` memakai blend
+  `ONE / INVSRCALPHA`. Kalau tepi kartu terlihat terlalu gelap/terang,
+  itu titik pertama yang perlu dicek.
+- Bitmap dibatasi ~2 MP per view (RGBA). Satu HUD biasanya < 2 MB.
+
+### Cara uji (testserver)
+
+| Command | Fungsi |
+|---|---|
+| `/hbe` | HUD otomatis tampil saat spawn, default **mode TEXTURE** (view 60000). |
+| `/hbe hp 40` | Update stat → capture baru → texture ter-update. |
+| `/hbe mode` | A/B test tanpa rebuild APK: ganti **TEXTURE (60000)** ↔ **WEBVIEW (44)**. |
+| `/hudtex` | Kill switch client: toggle gambar offscreen HUD (ON/OFF). |
+
+Kalau `mode TEXTURE` tidak tampil: cek logcat tag `OffscreenHud`
+(`loadHtml`, `capture ... push=...us`) dan `HudTexture`. Kalau log capture
+ada tetapi layar kosong, berarti masalah upload/draw raster, bukan WebView.
+Kalau log capture berisi `(EMPTY! software draw may have failed)`, berarti
+WebView software-render tidak menghasilkan piksel di device itu — jalur
+alternatif yang didukung Google adalah `VirtualDisplay` + `Presentation`
+(+ `ImageReader`/`SurfaceTexture`); itu langkah berikutnya kalau diperlukan.
+
+### Kill switch / rollback
+
+1. `/hbe mode` → kembali ke WebView on-screen (view 44) tanpa rebuild.
+2. Server: berhenti memakai id 60000+ (semua fitur kembali ke jalur lama).
+3. Client: `/hudtex` mematikan drawing; set `OffscreenHud.ENABLED = false`
+   atau `HUDTEXTURE_EXPERIMENT 0` lalu rebuild untuk mematikan total.
+4. Rollback penuh: backup `D:\test_backups\pre-ultralight_20261204_192828`.
+
+### File eksperimen (client)
+
+| File | Isi |
+|---|---|
+| `app/src/main/java/.../ui/widgets/OffscreenHud.java` | WebView offscreen + capture + JNI push |
+| `app/src/main/cpp/.../UI/HudTexture.cpp/.h` | RwRaster upload + draw + kill switch |
+| `app/src/main/cpp/.../Game/Hooks.cpp` | `HudTexture::render()` sebelum pass 2D |
+| `app/src/main/java/.../ui/UI.java` | Routing id 60000+ (jalur lama tetap) |
+| `app/src/main/cpp/.../ClientCmds.cpp` | Command `/hudtex` |
+
+---
+
 ## 8. Checklist deploy produksi
 
 1. `pawnraknet.dll` benar (458.752 / `0512D246…`), **pertama** di plugins.

@@ -2,6 +2,7 @@
 #include "Client.h"
 #include "Settings.h"
 #include "UI/UI.h"
+#include "UI/HudTexture.h"
 #include "Java/Java.h"
 #include "Game/Game.h"
 #include "Net/NetGame.h"
@@ -159,6 +160,7 @@ void cmdCmds(const std::string& params)
 		pUI->chat()->addInfoMessage("/dl -> Toggle Debug Labels");
 		pUI->chat()->addInfoMessage("/dw -> Toggle Death Window");
 		pUI->chat()->addInfoMessage("/webtest -> Toggle WebUI Test Page");
+		pUI->chat()->addInfoMessage("/hudtex -> Toggle offscreen HTML HUD texture (experiment)");
 		pUI->chat()->addInfoMessage("/clearmychat -> Clear Your Chat");
 		pUI->chat()->addInfoMessage("/timestamp -> Toggle Timestamp");
 		pUI->chat()->addInfoMessage(" ");
@@ -187,11 +189,23 @@ void cmdWebTest(const std::string& params)
 	}
 }
 
+void cmdHudTex(const std::string& params)
+{
+	// Kill switch for the offscreen HTML -> texture experiment.
+	const bool next = !HudTexture::enabled();
+	HudTexture::setEnabled(next);
+
+	if (pUI) {
+		pUI->chat()->addInfoMessage("-> Offscreen HTML HUD %s", next ? "ON" : "OFF");
+	}
+}
+
 void ClientCmds::initialize()
 {
 	spdlog::info("Initializing client commands..");
 
 	pUI->chat()->addClientCommand("webtest", cmdWebTest);
+	pUI->chat()->addClientCommand("hudtex", cmdHudTex);
 
 	if (Client::offlineMode()) {
 		pUI->chat()->addClientCommand("j", cmdJetpack);

@@ -3,6 +3,7 @@
 
 #include "Game.h"
 #include "../UI/UI.h"
+#include "../UI/HudTexture.h"
 #include "../Net/NetGame.h"
 #include "../Client.h"
 #include "../Settings.h"
@@ -336,6 +337,14 @@ unsigned int curMS;
 
 DECL_HOOK(void, Render2dStuff)
 {
+	// EXPERIMENT: offscreen HTML HUD. Drawn before the game's 2D/HUD pass so
+	// it ends up BELOW the native touch widgets (punch / sprint). No-op
+	// unless an offscreen view id (60000+) has pushed a frame.
+	if (pUI)
+	{
+		HudTexture::render();
+	}
+
 	Render2dStuff();
 
 	Client::process();

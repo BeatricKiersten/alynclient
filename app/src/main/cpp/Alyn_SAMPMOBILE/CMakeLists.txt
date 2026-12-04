@@ -36,6 +36,12 @@ file(GLOB SOURCE_FILES
         Voice/**/**/*.cpp
 )
 
+# Explicit: the offscreen HTML HUD experiment. Named here so an incremental
+# build picks it up even if CMake does not re-glob new files.
+list(FILTER SOURCE_FILES EXCLUDE REGEX "UI/HudTexture\\.cpp$")
+list(APPEND SOURCE_FILES
+        UI/HudTexture.cpp)
+
 add_library(${PROJECT_NAME} SHARED
         ${INCLUDE_FILES}
         ${SOURCE_FILES})

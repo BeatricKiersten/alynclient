@@ -24,6 +24,7 @@ import ro.alynsampmobile.game.ui.widgets.EditObject;
 import ro.alynsampmobile.game.ui.widgets.HeightProvider;
 import ro.alynsampmobile.game.ui.widgets.Keyboard;
 import ro.alynsampmobile.game.ui.widgets.LoadingScreen;
+import ro.alynsampmobile.game.ui.widgets.OffscreenHud;
 import ro.alynsampmobile.game.ui.widgets.Scoreboard;
 import ro.alynsampmobile.game.ui.widgets.Voice;
 import ro.alynsampmobile.game.ui.widgets.WantedLevel;
@@ -46,6 +47,8 @@ public class UI implements ButtonPanel.Listener, Voice.Listener, Dialog.Listener
     private EditObject editObject = null;
     private HeightProvider heightProvider = null;
     private WebUI webUI = null;
+    /** EXPERIMENT: offscreen HTML -> texture HUDs (reserved view ids 60000+). */
+    private OffscreenHud offscreenHud = null;
 
     private native void sendButtonPanelKey(int id);
 
@@ -83,6 +86,9 @@ public class UI implements ButtonPanel.Listener, Voice.Listener, Dialog.Listener
         // is still up, so the first server-driven page doesn't pay the full
         // Chromium start-up (~1s on low-end devices).
         webUI.warmUp();
+        // EXPERIMENT: offscreen HUD manager. Cheap until a reserved view id
+        // (60000+) is created; the normal WebUI path is unaffected.
+        offscreenHud = new OffscreenHud(samp);
         new Copyright(samp);
 
         if (samp.getSharedPreferences("samp_settings", Context.MODE_PRIVATE).getInt("game_version", 0) == 0) {
@@ -132,6 +138,9 @@ public class UI implements ButtonPanel.Listener, Voice.Listener, Dialog.Listener
         samp.runOnUiThread(() -> {
             if (webUI != null) {
                 webUI.pause(pause);
+            }
+            if (offscreenHud != null) {
+                offscreenHud.pause(pause);
             }
 
             if (pause) {
@@ -292,6 +301,10 @@ public class UI implements ButtonPanel.Listener, Voice.Listener, Dialog.Listener
 
     public void webCreate(int viewId, float x, float y, float w, float h, boolean interactive, int state) {
         samp.runOnUiThread(() -> {
+            if (offscreenHud != null && OffscreenHud.isHudView(viewId)) {
+                offscreenHud.create(viewId, x, y, w, h);
+                return;
+            }
             if (webUI != null) {
                 webUI.create(viewId, x, y, w, h, interactive, state);
             }
@@ -300,6 +313,10 @@ public class UI implements ButtonPanel.Listener, Voice.Listener, Dialog.Listener
 
     public void webDestroy(int viewId) {
         samp.runOnUiThread(() -> {
+            if (offscreenHud != null && OffscreenHud.isHudView(viewId)) {
+                offscreenHud.destroy(viewId);
+                return;
+            }
             if (webUI != null) {
                 webUI.destroy(viewId);
             }
@@ -308,6 +325,10 @@ public class UI implements ButtonPanel.Listener, Voice.Listener, Dialog.Listener
 
     public void webSetVisible(int viewId, boolean visible) {
         samp.runOnUiThread(() -> {
+            if (offscreenHud != null && OffscreenHud.isHudView(viewId)) {
+                offscreenHud.setVisible(viewId, visible);
+                return;
+            }
             if (webUI != null) {
                 webUI.setVisible(viewId, visible);
             }
@@ -316,6 +337,10 @@ public class UI implements ButtonPanel.Listener, Voice.Listener, Dialog.Listener
 
     public void webSetBounds(int viewId, float x, float y, float w, float h) {
         samp.runOnUiThread(() -> {
+            if (offscreenHud != null && OffscreenHud.isHudView(viewId)) {
+                offscreenHud.setBounds(viewId, x, y, w, h);
+                return;
+            }
             if (webUI != null) {
                 webUI.setBounds(viewId, x, y, w, h);
             }
@@ -324,6 +349,10 @@ public class UI implements ButtonPanel.Listener, Voice.Listener, Dialog.Listener
 
     public void webSetInteractive(int viewId, boolean interactive) {
         samp.runOnUiThread(() -> {
+            // Offscreen HUDs are display-only by design.
+            if (offscreenHud != null && OffscreenHud.isHudView(viewId)) {
+                return;
+            }
             if (webUI != null) {
                 webUI.setInteractive(viewId, interactive);
             }
@@ -332,6 +361,10 @@ public class UI implements ButtonPanel.Listener, Voice.Listener, Dialog.Listener
 
     public void webLoadHtml(int viewId, String html) {
         samp.runOnUiThread(() -> {
+            if (offscreenHud != null && OffscreenHud.isHudView(viewId)) {
+                offscreenHud.loadHtml(viewId, html);
+                return;
+            }
             if (webUI != null) {
                 webUI.loadHtml(viewId, html);
             }
@@ -340,6 +373,10 @@ public class UI implements ButtonPanel.Listener, Voice.Listener, Dialog.Listener
 
     public void webExecuteJs(int viewId, String js) {
         samp.runOnUiThread(() -> {
+            if (offscreenHud != null && OffscreenHud.isHudView(viewId)) {
+                offscreenHud.executeJs(viewId, js);
+                return;
+            }
             if (webUI != null) {
                 webUI.executeJs(viewId, js);
             }
@@ -348,6 +385,10 @@ public class UI implements ButtonPanel.Listener, Voice.Listener, Dialog.Listener
 
     public void webSendEvent(int viewId, String event, String payload) {
         samp.runOnUiThread(() -> {
+            if (offscreenHud != null && OffscreenHud.isHudView(viewId)) {
+                offscreenHud.sendEvent(viewId, event, payload);
+                return;
+            }
             if (webUI != null) {
                 webUI.sendEvent(viewId, event, payload);
             }
@@ -356,6 +397,9 @@ public class UI implements ButtonPanel.Listener, Voice.Listener, Dialog.Listener
 
     public void webPause(boolean paused) {
         samp.runOnUiThread(() -> {
+            if (offscreenHud != null) {
+                offscreenHud.pause(paused);
+            }
             if (webUI != null) {
                 webUI.pause(paused);
             }
@@ -372,6 +416,9 @@ public class UI implements ButtonPanel.Listener, Voice.Listener, Dialog.Listener
 
     public void webDestroyAll() {
         samp.runOnUiThread(() -> {
+            if (offscreenHud != null) {
+                offscreenHud.destroyAll();
+            }
             if (webUI != null) {
                 webUI.destroyCurrent();
             }
