@@ -109,7 +109,7 @@ public OnWebClosed(playerid, viewid)
 
 | Fungsi | Fungsi |
 |---|---|
-| `Web_Create(playerid, viewid, html[], x, y, w, h, interactive, staticview=false)` | Bikin view **dan otomatis menampilkannya** (bug client CREATE-tidak-show sudah ditangani di sini). Koordinat 0.0–1.0 dari layar. `staticview=true` = WebView dedicated di-pin ke viewid (state JS bertahan, update via `Web_Send`); default = shared dari pool warm-up. |
+| `Web_Create(playerid, viewid, html[], x, y, w, h, interactive, staticview=false)` | Bikin view **dan otomatis menampilkannya** (bug client CREATE-tidak-show sudah ditangani di sini). Koordinat 0.0–1.0 dari layar. `staticview=true` = WebView dedicated di-pin ke viewid (state JS bertahan, update via `Web_Send`), dirender **di belakang tombol game**; default = shared dari pool warm-up (di layer atas). |
 | `Web_Show(playerid, viewid, bool)` | Tampil/sembunyi tanpa reload. |
 | `Web_SetBounds(playerid, viewid, x, y, w, h)` | Pindah/resize **tanpa reload** (state JS tetap). Bagus untuk animasi buka/tutup. |
 | `Web_SetInteractive(playerid, viewid, bool)` | `false` = display-only (render tapi sentuhan tembus ke game). |
@@ -181,6 +181,19 @@ per `viewid`. Pilih jenisnya lewat argumen terakhir `Web_Create`:
 |---|---|---|---|
 | **Shared** (default) | `false` | Dipinjam dari pool yang sudah di-warm-up saat loading screen. `Web_Destroy` → DOM dikosongkan, WebView balik ke pool (paused). | Menu, dialog, panel interaktif yang sering buka-tutup. |
 | **Static/dedicated** | `true` | Di-pin ke viewid itu, dibuat **lazy** saat server minta, tidak pernah masuk pool. DOM + state JS **bertahan** saat `Web_Show(false)`; baru benar-benar mati oleh `Web_Destroy`/`Web_DestroyAll`. | HUD/peta/status non-interaktif yang di-refresh berkala. |
+
+Bedanya juga di **posisi layer**:
+
+```
+game 3D  <  WebView static  <  tombol game (punch, dll)  <  overlay lain  <  WebView shared
+```
+
+Artinya static view tampil **di belakang tombol punch/gerak**: tombol tetap
+terlihat dan tetap bisa ditekan, sementara panel HTML tetap muncul di area yang
+tidak tertutup tombol. Sentuhan di area panel (yang tidak ada tombolnya) juga
+tembus ke game karena static view selalu display-only — flag `interactive`
+diabaikan untuk view static. View **shared** tetap di layer paling atas supaya
+menu/dialog bisa interaktif.
 
 Contoh lengkap: HUD peta **static** + menu **shared**, update peta tiap 60
 detik tanpa reload:
@@ -264,7 +277,7 @@ Jalankan di client Android sambil melihat `adb logcat` (filter: `WebUI`,
 | # | Yang diuji | Hasil benar | Log yang harus muncul |
 |---|---|---|---|
 | 1 | `Web_Create` 2 view berbeda id (1 static + 1 shared) bersamaan | Kedua panel tampil bersamaan | `WebRPC: CREATE view N (… state 1)` dan `state 0`; `WebUI: create: static view N (active: N)` |
-| 2 | Static view `interactive=false` | Panel terlihat, tapi semua sentuhan masuk ke game (jalan/kamera tetap bisa) | — |
+| 2 | Static view `interactive=false`, posisi di belakang tombol punch | Panel terlihat, **tombol punch/gerak tergambar di atasnya dan tetap bisa ditekan**; sentuhan di luar tombol tembus ke game | — |
 | 3 | `Web_Send` update ke static view tiap 60 dtk | Isi berubah **tanpa reload/flash placeholder** | (tidak ada `loadHtml` baru untuk view itu) |
 | 4 | `Web_Show(false)` lalu `Web_Show(true)` static view | Muncul lagi **instan**, isinya tetap terbaru | Tidak ada `CREATE` ulang di log |
 | 5 | `Web_Destroy` shared view lalu `Web_Create` id baru | Panel kedua terbuka **nyaris instan** (dari pool warm) | `WebUI: create: shared view N from warm pool`; `first draw view N < 300 ms after load` |
@@ -298,6 +311,7 @@ Kalau #5 masih lambat (~1 dtk) → pool warm-up tidak jalan; cek log
 | Event kadang masuk, kadang tidak | Dua `samp-server` jalan bersamaan (UDP bisa double-bind) | Matikan semua, jalankan SATU. `netstat -ano | findstr :PORT`. |
 | Event `ready` tidak pernah masuk padahal halaman tampil | JS mati (shim) ATAU `InterceptIncomingRPC` mati | Shim + `pawnraknet.cfg`. |
 | Panel toll test berbeda dengan produksi | HTML toll di-generate ulang ke `tolltest.pwn` | Regenerate dari `TOLLWEB.pwn` agar byte identik; **cek `emit(''+n` tidak berubah jadi `emit('+n`** (bug mangling string PowerShell — sudah pernah kejadian). |
+| Panel static menutupi tombol punch | Client lama: semua WebView di layer paling atas | Pakai client terbaru (dual-host): static view otomatis di belakang tombol; shared tetap di atas. |
 
 ---
 
