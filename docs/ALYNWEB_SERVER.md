@@ -189,28 +189,25 @@ detik tanpa reload:
 #define VIEW_MAP  (10)   // static/dedicated
 #define VIEW_MENU (20)   // shared/pool
 
-new g_MapUp[MAX_PLAYERS char];
-
-BuildMapHtml(html[], size = ALYNWEB_MAX_PAYLOAD)
-{
-    // ... bangun html peta (shim + konten) ...
-    return strlen(html);
-}
+new bool:g_MapUp[MAX_PLAYERS];
 
 ShowMapForPlayer(playerid)
 {
     new html[ALYNWEB_MAX_PAYLOAD];
-    BuildMapHtml(html);
+    strcat(html, "<div id='pos'>-</div><div id='cnt'>0</div>");
+    AlynWeb_AppendShim(html);   // WAJIB: shim window.alynweb
+
     // interactive=false: sentuhan tembus ke game.
     // staticview=true  : WebView dedicated, state JS bertahan.
     Web_Create(playerid, VIEW_MAP, html, 0.02, 0.05, 0.30, 0.40,
         false, true);
-    g_MapUp{playerid} = 1;
+    g_MapUp[playerid] = true;
+    return 1;
 }
 
 UpdateMap(playerid)  // dipanggil timer tiap 60 detik
 {
-    if (!g_MapUp{playerid}) return 1;
+    if (!g_MapUp[playerid]) return 1;
     // TIDAK perlu Web_Create ulang: DOM tetap, tidak reload, tidak flash.
     Web_Send(playerid, VIEW_MAP, "mapupdate",
         "{\"pos\":\"LS Airport\",\"players\":12}");
