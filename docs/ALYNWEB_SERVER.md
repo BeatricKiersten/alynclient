@@ -408,13 +408,22 @@ Fakta terukur di device uji (720×1600 @density 300, game **landscape**):
 Pola yang dipakai `hbetest.pwn` (dan harus dipakai HUD berikutnya):
 
 1. CSS: `#d{transform-origin:100% 100%}` + body flex kanan-bawah.
+   **Jangan pakai `padding-bottom` dalam persen** — padding persen selalu
+   relatif ke **lebar**, bukan tinggi (`padding:0 2% 3% 0` pada box 481×115
+   menghasilkan padding-bottom 14.4 px, bukan 3.5 px). Jangkar scale ikut
+   naik dan **bagian atas dock terpotong**. Pakai px: `padding:0 2% 6px 0`.
 2. JS `fit()`: `d.style.transform='none'` → ukur `offsetWidth/offsetHeight`
-   → `s = min(1, clientWidth*0.98/offsetWidth, clientHeight*0.97/offsetHeight)`
+   → `s = min(1, clientWidth*0.96/offsetWidth, (clientHeight-8)/offsetHeight)`
    → `transform:scale(s)`. Panggil saat load, `resize`, dan setelah
-   `alynweb.emit('ready')`. Hasilnya dock selalu utuh di dalam box (uniform
-   shrink, bukan reflow), di portrait maupun landscape.
+   `alynweb.emit('ready')`. Abaikan bila body belum ter-layout
+   (`clientWidth<8 || clientHeight<16`) — kalau tidak, `s` jadi 0 dan dock
+   hilang. Hasilnya dock selalu utuh di dalam box (uniform shrink, bukan
+   reflow), di portrait maupun landscape.
 3. Box menentukan **ukuran maksimum di layar**: tinggi box ≈ `s × tinggi
-   natural dock`. Default HBE: `x 0.40 y 0.81 w 0.58 h 0.14` (bottom 0.95).
+   natural dock` (dock ≈ 80 CSS px). Default HBE: `x 0.40 y 0.81 w 0.58
+   h 0.14` (bottom 0.95) → `s ≈ 0.58`, dock ≈ 271×46 CSS ≈ **508×86 px**
+   pada content view 1555×720 (sebelumnya tanpa fit: 902×188 px = besar &
+   kepotong).
 4. Tuning live tanpa rebuild: `/hbe bounds <x> <y> <w> <h>` (persen layar,
    boleh desimal) → `Web_SetBounds`; halaman auto-refit karena `resize`.
    Contoh: default `/hbe bounds 40 81 58 14`, lebih kecil
