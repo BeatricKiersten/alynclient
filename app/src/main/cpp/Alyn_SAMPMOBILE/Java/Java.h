@@ -24,7 +24,7 @@ public:
 
 	void exitGame();
 
-	void webCreate(int viewId, float x, float y, float w, float h, bool interactive);
+	void webCreate(int viewId, float x, float y, float w, float h, bool interactive, int state);
 	void webDestroy(int viewId);
 	void webSetVisible(int viewId, bool visible);
 	void webSetBounds(int viewId, float x, float y, float w, float h);

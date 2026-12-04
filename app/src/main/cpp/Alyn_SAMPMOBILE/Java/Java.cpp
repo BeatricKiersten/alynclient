@@ -47,7 +47,7 @@ Java::Java(JNIEnv* env, jobject sampObj, jobject uiObj)
 
 	m_exitGame = env->GetMethodID(uiClass, "exitGame", "()V");
 
-	m_webCreate = env->GetMethodID(uiClass, "webCreate", "(IFFFFZ)V");
+	m_webCreate = env->GetMethodID(uiClass, "webCreate", "(IFFFFZI)V");
 	m_webDestroy = env->GetMethodID(uiClass, "webDestroy", "(I)V");
 	m_webSetVisible = env->GetMethodID(uiClass, "webSetVisible", "(IZ)V");
 	m_webSetBounds = env->GetMethodID(uiClass, "webSetBounds", "(IFFFF)V");
@@ -181,12 +181,12 @@ void Java::exitGame()
 	env->CallVoidMethod(m_uiActivity, m_exitGame);
 }
 
-void Java::webCreate(int viewId, float x, float y, float w, float h, bool interactive)
+void Java::webCreate(int viewId, float x, float y, float w, float h, bool interactive, int state)
 {
 	JNIEnv* env = getEnv();
 	if (!env) return;
 
-	env->CallVoidMethod(m_uiActivity, m_webCreate, (jint) viewId, (jfloat) x, (jfloat) y, (jfloat) w, (jfloat) h, (jboolean) interactive);
+	env->CallVoidMethod(m_uiActivity, m_webCreate, (jint) viewId, (jfloat) x, (jfloat) y, (jfloat) w, (jfloat) h, (jboolean) interactive, (jint) state);
 }
 
 void Java::webDestroy(int viewId)

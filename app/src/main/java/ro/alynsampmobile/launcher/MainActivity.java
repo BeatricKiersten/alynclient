@@ -407,11 +407,12 @@ public class MainActivity extends AppCompatActivity implements MaxAdListener, Ma
 
     @Override
     protected void onStop() {
-        // The launcher and the game share one process. Release the overlay and
-        // its WebView before the game takes over so it cannot keep rendering in
-        // the background while the player is in-game.
+        // The launcher and the game share one process. Tear the overlay down
+        // completely (including its pooled WebViews) before the game takes
+        // over, so its Chromium renderers cannot keep memory/CPU while the
+        // player is in-game. The game's WebUI has its own warm pool.
         if (webTest != null) {
-            webTest.destroyCurrent();
+            webTest.shutdown();
         }
         super.onStop();
     }
@@ -419,7 +420,7 @@ public class MainActivity extends AppCompatActivity implements MaxAdListener, Ma
     @Override
     protected void onDestroy() {
         if (webTest != null) {
-            webTest.destroyCurrent();
+            webTest.shutdown();
             webTest = null;
         }
         super.onDestroy();

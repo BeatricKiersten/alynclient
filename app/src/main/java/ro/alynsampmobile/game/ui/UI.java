@@ -290,10 +290,10 @@ public class UI implements ButtonPanel.Listener, Voice.Listener, Dialog.Listener
 
     /* ---- AlynWeb (called from native via jni) ---- */
 
-    public void webCreate(int viewId, float x, float y, float w, float h, boolean interactive) {
+    public void webCreate(int viewId, float x, float y, float w, float h, boolean interactive, int state) {
         samp.runOnUiThread(() -> {
             if (webUI != null) {
-                webUI.create(viewId, x, y, w, h, interactive);
+                webUI.create(viewId, x, y, w, h, interactive, state);
             }
         });
     }

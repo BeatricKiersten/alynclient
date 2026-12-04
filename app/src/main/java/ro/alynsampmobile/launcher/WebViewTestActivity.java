@@ -51,7 +51,8 @@ public class WebViewTestActivity extends AppCompatActivity implements WebUI.List
     @Override
     protected void onDestroy() {
         if (webUI != null) {
-            webUI.destroyCurrent();
+            webUI.shutdown();
+            webUI = null;
         }
         super.onDestroy();
     }

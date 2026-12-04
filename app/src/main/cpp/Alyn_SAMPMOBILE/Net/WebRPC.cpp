@@ -86,8 +86,16 @@ namespace
 					return;
 				}
 
-				spdlog::info("WebRPC: CREATE view {} (html {} bytes) t={}", viewId, html.size(), nowMs());
-				g_java->webCreate(viewId, x, y, w, h, interactive != 0);
+				// Optional trailing state flag: 0 = shared (pooled WebView, the
+				// default), 1 = static (dedicated WebView pinned to this viewid,
+				// keeps its DOM/JS state for cheap Web_Send/Web_Execute updates).
+				// Old servers do not send it, so a failed read is not an error.
+				uint8_t state = 0;
+				bsData.Read(state);
+
+				spdlog::info("WebRPC: CREATE view {} (html {} bytes, state {}) t={}",
+					viewId, html.size(), (int) state, nowMs());
+				g_java->webCreate(viewId, x, y, w, h, interactive != 0, (int) state);
 				g_java->webLoadHtml(viewId, html.c_str());
 				break;
 			}
