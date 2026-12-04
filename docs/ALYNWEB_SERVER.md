@@ -15,6 +15,8 @@ Untuk protokol/wire format dan sisi client, lihat `docs/ALYNWEB.md`.
 - **Event client → server masuk** (RPC 209): `ready`, `tap`, `ping`, `tolldrop`.
 - **Event server → client masuk** (`Web_Send` → `alynweb.on(...)` di halaman).
 - `alynweb.close()` dari halaman → `OnWebClosed` di server.
+- **Multi-view** (beberapa WebView bersamaan, static + shared) sudah di client;
+  lihat §4 untuk contoh dan checklist uji device-nya.
 - **Tanpa crash** (perbaikan `CallLocalFunction` sudah masuk, lihat bawah).
 
 Bukti di log testserver:
@@ -170,7 +172,114 @@ Tips UX mobile:
 
 ---
 
-## 4. Tiga jebakan client & penanganannya
+## 4. Multi-view: dua view bersamaan (static + shared)
+
+Client mendukung **banyak view hidup bersamaan**, masing-masing dikontrol
+per `viewid`. Pilih jenisnya lewat argumen terakhir `Web_Create`:
+
+| Jenis | `staticview` | WebView | Cocok untuk |
+|---|---|---|---|
+| **Shared** (default) | `false` | Dipinjam dari pool yang sudah di-warm-up saat loading screen. `Web_Destroy` → DOM dikosongkan, WebView balik ke pool (paused). | Menu, dialog, panel interaktif yang sering buka-tutup. |
+| **Static/dedicated** | `true` | Di-pin ke viewid itu, dibuat **lazy** saat server minta, tidak pernah masuk pool. DOM + state JS **bertahan** saat `Web_Show(false)`; baru benar-benar mati oleh `Web_Destroy`/`Web_DestroyAll`. | HUD/peta/status non-interaktif yang di-refresh berkala. |
+
+Contoh lengkap: HUD peta **static** + menu **shared**, update peta tiap 60
+detik tanpa reload:
+
+```pawn
+#define VIEW_MAP  (10)   // static/dedicated
+#define VIEW_MENU (20)   // shared/pool
+
+new g_MapUp[MAX_PLAYERS char];
+
+BuildMapHtml(html[], size = ALYNWEB_MAX_PAYLOAD)
+{
+    // ... bangun html peta (shim + konten) ...
+    return strlen(html);
+}
+
+ShowMapForPlayer(playerid)
+{
+    new html[ALYNWEB_MAX_PAYLOAD];
+    BuildMapHtml(html);
+    // interactive=false: sentuhan tembus ke game.
+    // staticview=true  : WebView dedicated, state JS bertahan.
+    Web_Create(playerid, VIEW_MAP, html, 0.02, 0.05, 0.30, 0.40,
+        false, true);
+    g_MapUp{playerid} = 1;
+}
+
+UpdateMap(playerid)  // dipanggil timer tiap 60 detik
+{
+    if (!g_MapUp{playerid}) return 1;
+    // TIDAK perlu Web_Create ulang: DOM tetap, tidak reload, tidak flash.
+    Web_Send(playerid, VIEW_MAP, "mapupdate",
+        "{\"pos\":\"LS Airport\",\"players\":12}");
+    return 1;
+}
+
+public OnWebEvent(playerid, viewid, const event[], const payload[])
+{
+    // viewid membedakan asal event walau dua view hidup bersamaan
+    if (viewid == VIEW_MENU && !strcmp(event, "ready"))
+        Web_Send(playerid, VIEW_MENU, "saldo", "12500");
+    return 1;
+}
+
+// Sembunyikan tanpa kehilangan state (peta tetap di memori, paused):
+Web_Show(playerid, VIEW_MAP, false);
+// Tampilkan lagi: instan, HTML tidak dikirim ulang.
+Web_Show(playerid, VIEW_MAP, true);
+// Baru di sini WebView static benar-benar dibebaskan:
+Web_Destroy(playerid, VIEW_MAP);
+```
+
+Di JS halaman peta, terima update-nya:
+
+```js
+alynweb.on('mapupdate', function (p) {
+    var d = JSON.parse(p);
+    document.getElementById('pos').textContent = d.pos;
+    document.getElementById('cnt').textContent = d.players;
+});
+```
+
+Aturan main multi-view:
+
+- **Update berkala → `Web_Send`/`Web_Execute`, bukan `Web_Create` ulang.**
+  `Web_Create` ulang me-reload halaman (bayar parse+layout lagi); `Web_Send`
+  cuma `evaluateJavascript` — paling murah dan tidak ada flash placeholder.
+- `Web_Send`/`Web_Execute` ke view yang **sedang disembunyikan tetap jalan**
+  (view hidden di-pause dari rendering, JS update tetap dieksekusi); saat
+  `Web_Show(true)` lagi, isinya sudah terbaru.
+- Z-order: view yang paling baru di-`Web_Show` muncul **di atas**.
+- **Backward/forward compat**: byte `state` dikirim **opsional di akhir**
+  opcode CREATE. Server baru + client lama: byte diabaikan (jalan sebagai
+  shared). Server lama + client baru: byte tidak ada → default shared.
+- Tiap static view = 1 renderer Chromium (±belasan MB). Dibuat lazy tanpa
+  batas keras, tapi di device kelas bawah (contoh: Helio P35) jaga total
+  view aktif secukupnya — jumlahnya terlihat di logcat client.
+
+### 4.1 Checklist test device (multi-view)
+
+Jalankan di client Android sambil melihat `adb logcat` (filter: `WebUI`,
+`WebRPC`):
+
+| # | Yang diuji | Hasil benar | Log yang harus muncul |
+|---|---|---|---|
+| 1 | `Web_Create` 2 view berbeda id (1 static + 1 shared) bersamaan | Kedua panel tampil bersamaan | `WebRPC: CREATE view N (… state 1)` dan `state 0`; `WebUI: create: static view N (active: N)` |
+| 2 | Static view `interactive=false` | Panel terlihat, tapi semua sentuhan masuk ke game (jalan/kamera tetap bisa) | — |
+| 3 | `Web_Send` update ke static view tiap 60 dtk | Isi berubah **tanpa reload/flash placeholder** | (tidak ada `loadHtml` baru untuk view itu) |
+| 4 | `Web_Show(false)` lalu `Web_Show(true)` static view | Muncul lagi **instan**, isinya tetap terbaru | Tidak ada `CREATE` ulang di log |
+| 5 | `Web_Destroy` shared view lalu `Web_Create` id baru | Panel kedua terbuka **nyaris instan** (dari pool warm) | `WebUI: create: shared view N from warm pool`; `first draw view N < 300 ms after load` |
+| 6 | FPS game dengan 1 static + 1 shared tampil | Tidak ada drop tajam vs tanpa panel (view hidden di-pause) | — |
+| 7 | Buka-tutup panel berulang (~10x) | Tidak ada peningkatan memori menetap (pool direuse, static di-destroy beneran) | `active:` di log tidak menumpuk |
+
+Kalau #5 masih lambat (~1 dtk) → pool warm-up tidak jalan; cek log
+`WebUI: warmUp: 2 pooled WebViews ready` muncul saat loading screen.
+
+---
+
+## 5. Tiga jebakan client & penanganannya
 
 | # | Jebakan | Penanganan |
 |---|---|---|
@@ -180,7 +289,7 @@ Tips UX mobile:
 
 ---
 
-## 5. Troubleshooting (gejala → penyebab → solusi)
+## 6. Troubleshooting (gejala → penyebab → solusi)
 
 | Gejala | Penyebab | Solusi |
 |---|---|---|
@@ -188,14 +297,14 @@ Tips UX mobile:
 | Panel tidak muncul sama sekali | (dulu) CREATE tanpa VISIBLE | Sekarang otomatis di `Web_Create`. Kalau pakai inc lama → tambah `Web_Show`. |
 | Panel muncul tapi tidak bisa diinteraksi / JS mati | Halaman tanpa shim `window.alynweb` | `AlynWeb_AppendShim(html)` sebelum script halamanmu. |
 | Counter/tap tidak pernah bertambah | JS halaman error parse (mis. string shim rusak saat generate) | Uji JS-nya: extract `<script>…</script>` lalu `node --check file.js`. |
-| **Server crash** beberapa detik setelah panel dibuka | `CallLocalFunction` di `ICustomRPC:209` (lihat §4.3) | Sudah fix di inc (direct call). Cek `crashinfo.txt`: kalau stack berisi `"ddss"`/`"OnWebEvent"` berarti inc lama terpasang. |
+| **Server crash** beberapa detik setelah panel dibuka | `CallLocalFunction` di `ICustomRPC:209` (lihat §5 poin 3) | Sudah fix di inc (direct call). Cek `crashinfo.txt`: kalau stack berisi `"ddss"`/`"OnWebEvent"` berarti inc lama terpasang. |
 | Event kadang masuk, kadang tidak | Dua `samp-server` jalan bersamaan (UDP bisa double-bind) | Matikan semua, jalankan SATU. `netstat -ano | findstr :PORT`. |
 | Event `ready` tidak pernah masuk padahal halaman tampil | JS mati (shim) ATAU `InterceptIncomingRPC` mati | Shim + `pawnraknet.cfg`. |
 | Panel toll test berbeda dengan produksi | HTML toll di-generate ulang ke `tolltest.pwn` | Regenerate dari `TOLLWEB.pwn` agar byte identik; **cek `emit(''+n` tidak berubah jadi `emit('+n`** (bug mangling string PowerShell — sudah pernah kejadian). |
 
 ---
 
-## 6. Uji di testserver (`D:\test\alynweb_testserver`, port 7155)
+## 7. Uji di testserver (`D:\test\alynweb_testserver`, port 7155)
 
 Filterscript: `tolltest.amx` (HTML toll byte-identik dengan produksi).
 Urutan tes dari paling dasar:
@@ -229,7 +338,7 @@ jalur lama tidak dihapus.
 
 ---
 
-## 7. Checklist deploy produksi
+## 8. Checklist deploy produksi
 
 1. `pawnraknet.dll` benar (458.752 / `0512D246…`), **pertama** di plugins.
 2. `pawnraknet.cfg`: `InterceptIncomingRPC = true`.
@@ -247,7 +356,7 @@ jalur lama tidak dihapus.
 
 ---
 
-## 8. File penting
+## 9. File penting
 
 | File | Isi |
 |---|---|
