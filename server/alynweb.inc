@@ -7,6 +7,22 @@
  *
  * Requires: Pawn.RakNet (https://github.com/katursis/Pawn.RakNet) 1.6+
  * License: GPL-3.0 (same as the client project)
+ *
+ * QUICK START (everything you must know):
+ *   1. #include <Pawn.RakNet> and #include <alynweb> in the SAME script.
+ *   2. Your script MUST implement BOTH callbacks (they are called directly,
+ *      so a missing implementation is a compile error, not a silent skip):
+ *        public OnWebEvent(playerid, viewid, const event[], const payload[])
+ *        public OnWebClosed(playerid, viewid)
+ *   3. Build the page HTML with strcat() (max ALYNWEB_MAX_PAYLOAD - 1 = 8192
+ *      chars incl. null), append the JS shim with AlynWeb_AppendShim(),
+ *      put your own <script> AFTER the shim, then Web_Create() it.
+ *   4. Web_Create() automatically makes the view visible — the client's
+ *      CREATE opcode alone never shows anything (client bug), the include
+ *      sends the VISIBLE opcode for you. Use Web_Show(..., false) to hide.
+ *   5. pawnraknet.dll must be the official 1.6.0 win32 build
+ *      (458.752 bytes, SHA256 0512D246...) and listed FIRST in server.cfg
+ *      plugins, with "InterceptIncomingRPC = true" in pawnraknet.cfg.
  */
 
 #if defined _alynweb_included
@@ -53,9 +69,14 @@ forward OnWebEvent(playerid, viewid, const event[], const payload[]);
 forward OnWebClosed(playerid, viewid);
 
 /*
- * Creates (or replaces) a browser view for a player.
+ * Creates (or replaces) a browser view for a player and SHOWS it.
  * x/y/w/h are normalized screen coordinates (0.0 - 1.0).
  * interactive = false lets touches pass through to the game controls.
+ *
+ * Client quirk handled here: the CREATE opcode alone leaves the view
+ * invisible (the client's WebUI.create() defaults visible=false), so this
+ * always sends VISIBLE right after CREATE. You never need to call
+ * Web_Show() after Web_Create() — only to hide it again.
  */
 stock Web_Create(playerid, viewid, const html[], Float:x = 0.0, Float:y = 0.0, Float:w = 1.0, Float:h = 1.0, bool:interactive = true)
 {
@@ -73,7 +94,38 @@ stock Web_Create(playerid, viewid, const html[], Float:x = 0.0, Float:y = 0.0, F
     new result = PR_SendRPC(bs, playerid, ALYNWEB_RPC_S2C);
 
     BS_Delete(bs);
+
+    new BitStream:bsv = BS_New();
+
+    BS_WriteUint8(bsv, ALYNWEB_OP_VISIBLE);
+    BS_WriteUint16(bsv, viewid);
+    BS_WriteUint8(bsv, 1);
+
+    result &= PR_SendRPC(bsv, playerid, ALYNWEB_RPC_S2C);
+
+    BS_Delete(bsv);
     return result;
+}
+
+/*
+ * Appends the AlynWeb JS shim (a complete <script>...</script>) to a page
+ * you are building with strcat().
+ *
+ * The released Android client does NOT inject the shim into server pages,
+ * so every page MUST define window.alynweb itself — without it the page
+ * still renders (CSS) but ALL JavaScript dies silently: no touch handlers,
+ * no events, nothing. Put your own <script> AFTER the shim.
+ *
+ *      new html[ALYNWEB_MAX_PAYLOAD];
+ *      strcat(html, "<div id='o'>hello</div>");
+ *      AlynWeb_AppendShim(html);
+ *      strcat(html, "<script>alynweb.emit('ready','');</script>");
+ *      Web_Create(playerid, 1, html, 0.3, 0.3, 0.4, 0.3);
+ */
+stock AlynWeb_AppendShim(dest[], destsize = sizeof dest)
+{
+    static const shim[] = "<script>if(!window.alynweb){var H={};__alynwebDispatch=function(n,p){var a=H[n]||[];for(var i=0;i<a.length;i++){try{a[i](p)}catch(e){}}};window.alynweb={on:function(n,f){(H[n]=H[n]||[]).push(f)},emit:function(n,p){if(AlynBridge)AlynBridge.emit(''+n,typeof p=='string'?p:JSON.stringify(p||{}))},close:function(){if(AlynBridge)AlynBridge.close()}};}</script>";
+    return strcat(dest, shim, destsize);
 }
 
 stock Web_Destroy(playerid, viewid)
@@ -235,17 +287,20 @@ ICustomRPC:209(playerid, BitStream:bs)
         BS_ReadString(bs, payload, length);
         payload[length] = '\0';
 
-        if (funcidx("OnWebEvent") != -1)
-        {
-            CallLocalFunction("OnWebEvent", "ddss", playerid, viewid, event, payload);
-        }
+        // Call the handler DIRECTLY instead of CallLocalFunction().
+        //
+        // Pawn.RakNet invokes this public with amx_Exec() outside of any SA-MP
+        // callback, so SA-MP's "current script" pointer does not match the AMX
+        // that is actually running. CallLocalFunction() then resolves the
+        // string arguments against the wrong script and crashes the server
+        // (exception in samp-server.exe, "ddss"/"OnWebEvent" on the stack).
+        // A direct call stays inside the current AMX and is always correct.
+        OnWebEvent(playerid, viewid, event, payload);
     }
     else if (opcode == ALYNWEB_C2S_CLOSED)
     {
-        if (funcidx("OnWebClosed") != -1)
-        {
-            CallLocalFunction("OnWebClosed", "dd", playerid, viewid);
-        }
+        // Direct call, same reason as OnWebEvent above.
+        OnWebClosed(playerid, viewid);
     }
 
     return 1;
