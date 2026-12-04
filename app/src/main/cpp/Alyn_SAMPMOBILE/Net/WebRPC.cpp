@@ -7,6 +7,7 @@
 
 #include <spdlog/spdlog.h>
 
+#include <chrono>
 #include <cstdint>
 #include <cstring>
 #include <string>
@@ -52,6 +53,12 @@ namespace
 		return true;
 	}
 
+	uint64_t nowMs()
+	{
+		return std::chrono::duration_cast<std::chrono::milliseconds>(
+			std::chrono::steady_clock::now().time_since_epoch()).count();
+	}
+
 	void handleWebS2C(RPCParameters* rpcParams)
 	{
 		if (!g_java) return;
@@ -79,7 +86,7 @@ namespace
 					return;
 				}
 
-				spdlog::info("WebRPC: CREATE view {} (html {} bytes)", viewId, html.size());
+				spdlog::info("WebRPC: CREATE view {} (html {} bytes) t={}", viewId, html.size(), nowMs());
 				g_java->webCreate(viewId, x, y, w, h, interactive != 0);
 				g_java->webLoadHtml(viewId, html.c_str());
 				break;
@@ -101,6 +108,7 @@ namespace
 				uint8_t visible = 0;
 				if (!bsData.Read(viewId) || !bsData.Read(visible)) return;
 
+				spdlog::info("WebRPC: VISIBLE view {} show={} t={}", viewId, visible, nowMs());
 				g_java->webSetVisible(viewId, visible != 0);
 				break;
 			}

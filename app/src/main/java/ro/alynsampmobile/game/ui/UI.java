@@ -79,6 +79,10 @@ public class UI implements ButtonPanel.Listener, Voice.Listener, Dialog.Listener
         keyboard = new Keyboard(samp, this);
         wantedLevel = new WantedLevel(samp);
         webUI = new WebUI(samp, this);
+        // Pre-create the WebView (and its renderer) while the loading screen
+        // is still up, so the first server-driven page doesn't pay the full
+        // Chromium start-up (~1s on low-end devices).
+        webUI.warmUp();
         new Copyright(samp);
 
         if (samp.getSharedPreferences("samp_settings", Context.MODE_PRIVATE).getInt("game_version", 0) == 0) {

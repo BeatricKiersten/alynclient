@@ -2,9 +2,12 @@ package ro.alynsampmobile.game.ui.widgets;
 
 import android.app.Activity;
 import android.content.Context;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.util.Log;
+import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.webkit.JavascriptInterface;
@@ -13,6 +16,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.widget.TextView;
 
 import androidx.annotation.Keep;
 
@@ -83,11 +87,20 @@ public class WebUI {
     private final Listener listener;
 
     private final TouchFrame container;
-    private WebView webView;
+    private FrameLayout webFrame;
+    private TimingWebView webView;
+    private TextView placeholder;
 
     private int viewId = -1;
     private boolean visible = false;
     private boolean interactive = true;
+    private boolean warmedUp = false;
+
+    // Tracks the in-flight page load so the "Loading..." placeholder can be
+    // shown immediately and swapped out on the first finished paint.
+    private boolean loadPending = false;
+    private long loadStartMs = 0L;
+    private Runnable placeholderTimeout;
 
     // Current normalized bounds (0.0 - 1.0), reapplied whenever the host lays out.
     private float boundsX = 0.0f, boundsY = 0.0f, boundsW = 1.0f, boundsH = 1.0f;
@@ -127,8 +140,10 @@ public class WebUI {
         ensureWebView();
 
         // Resume a WebView that was paused when a previous page was closed.
+        // Global pauseTimers()/resumeTimers() are intentionally NOT used here:
+        // they pause/resume every WebView in the process and that round-trip
+        // showed up as a ~1s delay before the UI appeared on low-end devices.
         webView.onResume();
-        webView.resumeTimers();
 
         webView.setFocusable(interactive);
         webView.setClickable(interactive);
@@ -170,7 +185,7 @@ public class WebUI {
     }
 
     private void applyBounds() {
-        if (webView == null) return;
+        if (webFrame == null) return;
 
         int cw = container.getWidth();
         int ch = container.getHeight();
@@ -181,7 +196,7 @@ public class WebUI {
                 Math.max(1, (int) (boundsH * ch)));
         lp.leftMargin = (int) (boundsX * cw);
         lp.topMargin = (int) (boundsY * ch);
-        webView.setLayoutParams(lp);
+        webFrame.setLayoutParams(lp);
     }
 
     public void destroy(int id) {
@@ -192,32 +207,43 @@ public class WebUI {
     public void destroyCurrent() {
         visible = false;
         viewId = -1;
+        loadPending = false;
+        if (placeholderTimeout != null) {
+            container.removeCallbacks(placeholderTimeout);
+            placeholderTimeout = null;
+        }
+        setPlaceholderVisible(false);
         container.setVisibility(View.GONE);
         if (webView != null) {
-            // Free the page and stop WebView rendering/timers immediately: the
-            // overlay is often closed right before heavy gameplay, and a live
-            // transparent WebView still costs GPU/CPU time in the shared process.
+            // Stop the page but keep the WebView warm (paused, NOT reloaded
+            // with about:blank and NOT globally timer-paused). Tearing it
+            // down made every reopen pay ~1s of Chromium start-up on
+            // low-end devices. A GONE, paused WebView costs almost nothing.
             webView.stopLoading();
-            webView.loadUrl("about:blank");
             webView.onPause();
-            webView.pauseTimers();
         }
     }
 
     public void setVisible(int id, boolean show) {
         if (id != viewId && id != -1) return;
 
+        boolean wasVisible = visible;
         visible = show;
         container.setVisibility(show ? View.VISIBLE : View.GONE);
 
         if (webView != null) {
             if (show) {
                 webView.onResume();
-                webView.resumeTimers();
-            } else {
+            } else if (wasVisible) {
+                // Only pause when actually hiding a shown view: a CREATE
+                // re-apply right after a load would otherwise pause the
+                // WebView while its HTML is still coming in.
                 webView.onPause();
-                webView.pauseTimers();
             }
+        }
+
+        if (show && loadPending) {
+            setPlaceholderVisible(true);
         }
     }
 
@@ -225,6 +251,32 @@ public class WebUI {
         if (id != viewId || html == null) return;
         ensureWebView();
 
+        long now = System.currentTimeMillis();
+        loadStartMs = now;
+        loadPending = true;
+        webView.awaitFirstDraw();
+
+        // Safety net: if onPageFinished never fires (broken page, renderer
+        // hiccup) the placeholder must not stay on screen forever.
+        if (placeholderTimeout != null) {
+            container.removeCallbacks(placeholderTimeout);
+        }
+        placeholderTimeout = () -> {
+            if (loadPending) {
+                loadPending = false;
+                setPlaceholderVisible(false);
+                Log.w(TAG, "onPageFinished timed out, placeholder hidden");
+            }
+            placeholderTimeout = null;
+        };
+        container.postDelayed(placeholderTimeout, 5000);
+
+        if (visible) {
+            setPlaceholderVisible(true);
+        }
+
+        Log.i(TAG, "loadHtml: view=" + id + " html=" + html.length()
+                + " bytes, t=" + now);
         webView.loadDataWithBaseURL(BASE_URL, injectShim(html), "text/html", "UTF-8", null);
     }
 
@@ -248,7 +300,7 @@ public class WebUI {
         executeJs(id, js);
     }
 
-    /** Suspends all WebView rendering/timers (called when the game pauses or the server asks). */
+    /** Suspends WebView rendering (called when the game pauses or the server asks). */
     public void pause(boolean paused) {
         if (webView == null) return;
 
@@ -256,10 +308,8 @@ public class WebUI {
             if (webView == null) return;
             if (paused) {
                 webView.onPause();
-                webView.pauseTimers();
             } else {
                 webView.onResume();
-                webView.resumeTimers();
             }
         });
     }
@@ -289,10 +339,29 @@ public class WebUI {
         setVisible(0, true);
     }
 
+    /**
+     * Creates the WebView and its Chromium renderer ahead of time, normally
+     * while the loading screen is still covering the game. The first server
+     * UI request then only has to load its HTML instead of paying the full
+     * WebView start-up (~1s on Helio P35 / PowerVR class devices).
+     */
+    public void warmUp() {
+        ensureWebView();
+
+        if (!warmedUp) {
+            warmedUp = true;
+            Log.i(TAG, "warmUp: preloading empty page, t=" + System.currentTimeMillis());
+            webView.loadDataWithBaseURL(BASE_URL, "<html><body></body></html>",
+                    "text/html", "UTF-8", null);
+        }
+    }
+
     private void ensureWebView() {
         if (webView != null) return;
 
-        webView = new WebView(activity);
+        webFrame = new FrameLayout(activity);
+
+        webView = new TimingWebView(activity);
         webView.setBackgroundColor(Color.TRANSPARENT);
         // Let the framework pick the layer type. Forcing LAYER_TYPE_HARDWARE on
         // a fully transparent, full-screen WebView adds an extra offscreen
@@ -326,9 +395,49 @@ public class WebUI {
                 // sandbox: block everything that is not an internal anchor/blank
                 return !isInternalUrl(request.getUrl().toString());
             }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                if (loadPending) {
+                    loadPending = false;
+                    setPlaceholderVisible(false);
+                    Log.i(TAG, "onPageFinished in "
+                            + (System.currentTimeMillis() - loadStartMs) + " ms");
+                }
+                if (placeholderTimeout != null) {
+                    container.removeCallbacks(placeholderTimeout);
+                    placeholderTimeout = null;
+                }
+            }
         });
 
-        container.addView(webView, new FrameLayout.LayoutParams(-1, -1));
+        placeholder = new TextView(activity);
+        placeholder.setText("Loading\u2026");
+        placeholder.setTextColor(0xFF00E0FF);
+        placeholder.setTextSize(15.0f);
+        placeholder.setGravity(Gravity.CENTER);
+        GradientDrawable placeholderBg = new GradientDrawable();
+        placeholderBg.setColor(0xE6001428);
+        placeholderBg.setCornerRadius(dp(10.0f));
+        placeholder.setBackground(placeholderBg);
+        placeholder.setClickable(false);
+        placeholder.setFocusable(false);
+        placeholder.setVisibility(View.GONE);
+
+        // Placeholder is added after the WebView so it stays on top until
+        // the page has painted; it is not clickable, so touches fall through.
+        webFrame.addView(webView, new FrameLayout.LayoutParams(-1, -1));
+        webFrame.addView(placeholder, new FrameLayout.LayoutParams(-1, -1));
+        container.addView(webFrame, new FrameLayout.LayoutParams(-1, -1));
+    }
+
+    private void setPlaceholderVisible(boolean show) {
+        if (placeholder == null) return;
+        placeholder.setVisibility(show ? View.VISIBLE : View.GONE);
+    }
+
+    private float dp(float value) {
+        return value * activity.getResources().getDisplayMetrics().density;
     }
 
     private boolean isInternalUrl(String url) {
@@ -350,6 +459,34 @@ public class WebUI {
         } catch (Exception e) {
             Log.e(TAG, "Failed to read asset " + path, e);
             return null;
+        }
+    }
+
+    /**
+     * WebView that logs the first onDraw after each load, so the real
+     * perceived latency (load -> something on screen) shows up in logcat.
+     */
+    private static final class TimingWebView extends WebView {
+        private boolean awaitingDraw = false;
+        private long drawStartMs = 0L;
+
+        TimingWebView(Context context) {
+            super(context);
+        }
+
+        void awaitFirstDraw() {
+            awaitingDraw = true;
+            drawStartMs = System.currentTimeMillis();
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            if (awaitingDraw) {
+                awaitingDraw = false;
+                Log.i(TAG, "first draw " + (System.currentTimeMillis() - drawStartMs)
+                        + " ms after load");
+            }
         }
     }
 
