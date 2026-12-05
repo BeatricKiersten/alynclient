@@ -39,6 +39,10 @@ namespace
 		int texW = 0, texH = 0;
 		RwRaster* raster = nullptr;
 
+		// UV range of the used (image) area inside the raster. The raster is
+		// padded to power-of-two, so 1.0 no longer maps to the image edge.
+		float uMax = 1.0f, vMax = 1.0f;
+
 		bool loggedGeom = false;
 		bool removePending = false;
 	};
@@ -59,6 +63,40 @@ namespace
 		entry.dirty = false;
 	}
 
+	int nextPow2(int v)
+	{
+		int p = 1;
+		while (p < v)
+		{
+			p <<= 1;
+		}
+		return p;
+	}
+
+	// Copy the pending w x h RGBA buffer into a (possibly larger) RwImage.
+	// Rows beyond the image content (POT padding) stay zero = transparent.
+	bool fillImage(RwImage* image, const uint8_t* src, int w, int h)
+	{
+		if (!image || !image->cpPixels)
+		{
+			return false;
+		}
+
+		// RwImageAllocatePixels does not guarantee zeroed memory; the padding
+		// must be fully transparent or it would render as garbage. alpha-test
+		// (GREATER 2) discards those pixels when drawn.
+		memset(image->cpPixels, 0, static_cast<size_t>(image->stride) * static_cast<size_t>(image->height));
+
+		uint8_t* dst = image->cpPixels;
+		for (int row = 0; row < h; ++row)
+		{
+			memcpy(dst, src, static_cast<size_t>(w) * 4u);
+			dst += image->stride;
+			src += static_cast<size_t>(w) * 4u;
+		}
+		return true;
+	}
+
 	bool uploadPending(Entry& entry)
 	{
 		const int w = entry.pendingW;
@@ -70,35 +108,34 @@ namespace
 			return false;
 		}
 
-		if (entry.raster && (entry.texW != w || entry.texH != h))
+		// RenderWare on this build clamps non-power-of-two texture rasters
+		// DOWN to POT (measured: 902x144 request -> 512x128 raster), so the
+		// image was cropped to its top-left 512x128 and then stretched over
+		// the full quad (content zoomed ~1.76x, right/bottom cut off).
+		// Request POT dimensions ourselves and map the quad to the used area
+		// with UVs, so any driver behaviour ends up correct.
+		const int potW = nextPow2(w);
+		const int potH = nextPow2(h);
+
+		if (entry.raster && (entry.texW != potW || entry.texH != potH))
 		{
 			destroyRaster(entry);
 		}
 
 		if (!entry.raster)
 		{
-			RwImage* image = RwImageCreate(w, h, 32);
+			RwImage* image = RwImageCreate(potW, potH, 32);
 			if (!image)
 			{
-				HUD_LOGW("RwImageCreate failed (%dx%d)", w, h);
+				HUD_LOGW("RwImageCreate failed (%dx%d)", potW, potH);
 				return false;
 			}
 
-			if (!RwImageAllocatePixels(image))
+			if (!RwImageAllocatePixels(image) || !fillImage(image, entry.pending.data(), w, h))
 			{
-				HUD_LOGW("RwImageAllocatePixels failed (%dx%d)", w, h);
+				HUD_LOGW("RwImageAllocatePixels failed (%dx%d)", potW, potH);
 				RwImageDestroy(image);
 				return false;
-			}
-
-			// Copy row by row: the RwImage stride can be padded.
-			const uint8_t* src = entry.pending.data();
-			uint8_t* dst = image->cpPixels;
-			for (int row = 0; row < h; ++row)
-			{
-				memcpy(dst, src, static_cast<size_t>(w) * 4u);
-				dst += image->stride;
-				src += static_cast<size_t>(w) * 4u;
 			}
 
 			RwInt32 rw = 0, rh = 0, depth = 0, flags = 0;
@@ -106,7 +143,7 @@ namespace
 			entry.raster = RwRasterCreate(rw, rh, depth, flags);
 			if (!entry.raster)
 			{
-				HUD_LOGW("RwRasterCreate failed (%dx%d)", w, h);
+				HUD_LOGW("RwRasterCreate failed (request %dx%d -> %dx%d)", potW, potH, rw, rh);
 				RwImageDestroy(image);
 				return false;
 			}
@@ -114,45 +151,56 @@ namespace
 			RwRasterSetFromImage(entry.raster, image);
 			RwImageDestroy(image);
 
-			entry.texW = w;
-			entry.texH = h;
+			entry.texW = potW;
+			entry.texH = potH;
+
+			HUD_LOGI("raster %dx%d created (image %dx%d, pot %dx%d, flags 0x%x)",
+				entry.raster->width, entry.raster->height, w, h, potW, potH, (unsigned) flags);
 		}
 		else
 		{
-			RwImage* image = RwImageCreate(w, h, 32);
+			RwImage* image = RwImageCreate(potW, potH, 32);
 			if (!image)
 			{
 				return false;
 			}
-			if (!RwImageAllocatePixels(image))
+			if (!RwImageAllocatePixels(image) || !fillImage(image, entry.pending.data(), w, h))
 			{
 				RwImageDestroy(image);
 				return false;
 			}
 
-			const uint8_t* src = entry.pending.data();
-			uint8_t* dst = image->cpPixels;
-			for (int row = 0; row < h; ++row)
-			{
-				memcpy(dst, src, static_cast<size_t>(w) * 4u);
-				dst += image->stride;
-				src += static_cast<size_t>(w) * 4u;
-			}
-
 			RwRasterSetFromImage(entry.raster, image);
 			RwImageDestroy(image);
 		}
+
+		if (entry.raster->width < w || entry.raster->height < h)
+		{
+			HUD_LOGW("raster %dx%d smaller than image %dx%d, HUD will crop",
+				entry.raster->width, entry.raster->height, w, h);
+		}
+
+		// UVs from the raster's real dimensions: whatever the driver actually
+		// created, the image sits in the top-left w x h texels.
+		entry.uMax = static_cast<float>(w) / static_cast<float>(entry.raster->width);
+		entry.vMax = static_cast<float>(h) / static_cast<float>(entry.raster->height);
 
 		entry.dirty = false;
 		return true;
 	}
 
-	void drawQuad(RwRaster* raster, float x, float y, float w, float h)
+	void drawQuad(RwRaster* raster, float x, float y, float w, float h,
+		float uMax, float vMax)
 	{
 		if (!raster || w <= 0.0f || h <= 0.0f)
 		{
 			return;
 		}
+
+		// The raster may be padded beyond the image area (POT); clamp so a
+		// bad upload can never sample outside the used region.
+		uMax = (uMax > 0.0f && uMax <= 1.0f) ? uMax : 1.0f;
+		vMax = (vMax > 0.0f && vMax <= 1.0f) ? vMax : 1.0f;
 
 		const RwReal nearScreenZ = getNearScreenZ();
 		const RwReal recipNearClip = getRecipNearClip();
@@ -167,18 +215,18 @@ namespace
 
 		RwIm2DVertexSetScreenX(&verts[1], x + w);
 		RwIm2DVertexSetScreenY(&verts[1], y);
-		RwIm2DVertexSetU(&verts[1], 1.0f, recipNearClip);
+		RwIm2DVertexSetU(&verts[1], uMax, recipNearClip);
 		RwIm2DVertexSetV(&verts[1], 0.0f, recipNearClip);
 
 		RwIm2DVertexSetScreenX(&verts[2], x + w);
 		RwIm2DVertexSetScreenY(&verts[2], y + h);
-		RwIm2DVertexSetU(&verts[2], 1.0f, recipNearClip);
-		RwIm2DVertexSetV(&verts[2], 1.0f, recipNearClip);
+		RwIm2DVertexSetU(&verts[2], uMax, recipNearClip);
+		RwIm2DVertexSetV(&verts[2], vMax, recipNearClip);
 
 		RwIm2DVertexSetScreenX(&verts[3], x);
 		RwIm2DVertexSetScreenY(&verts[3], y + h);
 		RwIm2DVertexSetU(&verts[3], 0.0f, recipNearClip);
-		RwIm2DVertexSetV(&verts[3], 1.0f, recipNearClip);
+		RwIm2DVertexSetV(&verts[3], vMax, recipNearClip);
 
 		for (auto& vert : verts)
 		{
@@ -322,7 +370,8 @@ namespace HudTexture
 				entry.x * static_cast<float>(screenW),
 				entry.y * static_cast<float>(screenH),
 				entry.w * static_cast<float>(screenW),
-				entry.h * static_cast<float>(screenH));
+				entry.h * static_cast<float>(screenH),
+				entry.uMax, entry.vMax);
 		}
 
 		float zeroRect[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
