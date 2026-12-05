@@ -511,6 +511,19 @@ void Game::PreloadObjectsAnims()
 {
 	//spdlog::info("Game::PreloadObjectsAnims");
 
+	// This runs from NetGame::Process() on every frame. Re-checking a dozen
+	// models/animations through ScriptCommand each frame is pure overhead when
+	// they are already loaded, so only poll once per second. Missing models are
+	// still (re)requested within at most one second.
+	static uint32_t s_dwLastPreloadTick = 0;
+	uint32_t dwNow = GetTickCount();
+
+	if (s_dwLastPreloadTick != 0 && (dwNow - s_dwLastPreloadTick) < 1000) {
+		return;
+	}
+
+	s_dwLastPreloadTick = dwNow;
+
 	// keep the throwable weapon models loaded
 	if (!IsModelLoaded(WEAPON_MODEL_TEARGAS)) RequestModel(WEAPON_MODEL_TEARGAS);
 	if (!IsModelLoaded(WEAPON_MODEL_GRENADE)) RequestModel(WEAPON_MODEL_GRENADE);

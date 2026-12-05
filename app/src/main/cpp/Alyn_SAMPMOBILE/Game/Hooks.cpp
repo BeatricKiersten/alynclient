@@ -382,34 +382,49 @@ DECL_HOOK(void, Render2dStuff)
 		CFont::SetEdge(0);
 		CFont::SetColor(&color);
 
-		struct mallinfo2 memInfo = mallinfo2();
+		// Only refresh the allocator snapshot about once a second; the overlay
+		// does not need per-frame granularity and mallinfo2() is not free.
+		static struct mallinfo2 s_memInfo{};
+		static uint32_t s_dwLastMemTick = 0;
+		uint32_t dwMemNow = GetTickCount();
+		if (s_dwLastMemTick == 0 || (dwMemNow - s_dwLastMemTick) >= 1000)
+		{
+			s_memInfo = mallinfo2();
+			s_dwLastMemTick = dwMemNow;
+		}
+
+		struct mallinfo2 memInfo = s_memInfo;
 
 		long long totalAllocatedMB = memInfo.uordblks / (1024 * 1024);
 
+		// Total system RAM never changes at runtime, so read it exactly once.
+		static long long s_llTotalMemoryMB = 0;
+		if (s_llTotalMemoryMB == 0)
+		{
 #if VER_x32
-		long long totalMemoryMB = 0;
-		FILE *meminfo = fopen("/proc/meminfo", "r");
-		if (meminfo)
-		{
-			char line[256];
-			while (fgets(line, sizeof(line), meminfo))
+			FILE *meminfo = fopen("/proc/meminfo", "r");
+			if (meminfo)
 			{
-				if (strncmp(line, "MemTotal:", 9) == 0)
+				char line[256];
+				while (fgets(line, sizeof(line), meminfo))
 				{
-					totalMemoryMB = atoll(&line[9]) / 1024;
-					break;
+					if (strncmp(line, "MemTotal:", 9) == 0)
+					{
+						s_llTotalMemoryMB = atoll(&line[9]) / 1024;
+						break;
+					}
 				}
+				fclose(meminfo);
 			}
-			fclose(meminfo);
-		}
 #else
-		struct sysinfo info{};
-		long long totalMemoryMB = 0;
-		if (sysinfo(&info) == 0)
-		{
-			totalMemoryMB = info.totalram / (1024 * 1024); // Get total system RAM
-		}
+			struct sysinfo info{};
+			if (sysinfo(&info) == 0)
+			{
+				s_llTotalMemoryMB = info.totalram / (1024 * 1024); // Get total system RAM
+			}
 #endif
+		}
+		long long totalMemoryMB = s_llTotalMemoryMB;
 
 		char szStrMem[64];
 		snprintf(szStrMem, sizeof(szStrMem), "MEM: %lld / %lld MB", totalAllocatedMB, totalMemoryMB);
@@ -557,31 +572,29 @@ DECL_HOOK(int32_t, CObject_Render, sa::CObject *_this)
 		g_lastObjectModel = _this->m_nModelIndex;
 	}
 
-	// object material
-	if (_this && !IsEntityPlaceable(_this))
+	// object material: resolve the SA-MP object once and reuse it for the
+	// "restore original material" step after the original render call.
+	CObject *pObject = nullptr;
+	CObjectPool *pObjectPool = nullptr;
+	if (_this && !IsEntityPlaceable(_this) && pNetGame)
 	{
-		if (pNetGame)
+		pObjectPool = pNetGame->GetObjectPool();
+	}
+
+	if (pObjectPool)
+	{
+		pObject = pObjectPool->FindObjectFromGtaPtr(_this);
+		if (pObject)
 		{
-			CObject *pObject = pNetGame->GetObjectPool()->FindObjectFromGtaPtr(_this);
-			if (pObject)
-			{
-				pObject->TryChangeToCustomObjectMaterial();
-			}
+			pObject->TryChangeToCustomObjectMaterial();
 		}
 	}
 
 	int32_t result = CObject_Render(_this);
 
-	if (_this && !IsEntityPlaceable(_this))
+	if (pObject)
 	{
-		if (pNetGame)
-		{
-			CObject *pObject = pNetGame->GetObjectPool()->FindObjectFromGtaPtr(_this);
-			if (pObject)
-			{
-				pObject->ChangeToOriginalObjectMaterial();
-			}
-		}
+		pObject->ChangeToOriginalObjectMaterial();
 	}
 
 	return result;

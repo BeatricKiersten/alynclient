@@ -1,6 +1,6 @@
 #pragma once
 
-#include <vector>
+#include <unordered_set>
 #include <thread>
 #include <mutex>
 #include <sys/syscall.h>
@@ -14,7 +14,10 @@
 class ThreadOptimizer {
 private:
 	std::mutex m_mutex;
-	std::vector<pid_t> m_threads;
+	// A set, not a vector: AND_RunThread calls pushThread() on every invokation
+	// and the old vector grew without bound, then re-applied affinity to every
+	// duplicate once per second.
+	std::unordered_set<pid_t> m_threads;
 
 	static void setThreadAffinityMask(pid_t tid, uint32_t mask)
 	{
@@ -46,6 +49,11 @@ public:
 	void pushThread(pid_t tid)
 	{
 		std::lock_guard<std::mutex> lock(m_mutex);
-		m_threads.push_back(tid);
+		if (m_threads.insert(tid).second) {
+			// Apply immediately for newly discovered threads; the routine only
+			// has to keep the existing set pinned.
+			uint32_t mask = 0xff;
+			setThreadAffinityMask(tid, mask);
+		}
 	}
 };
