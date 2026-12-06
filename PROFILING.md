@@ -37,7 +37,7 @@ APK: `app/build/outputs/apk/.../alyn_sampmobile.apk`
 
 ```powershell
 $SP = "$env:ANDROID_HOME\ndk\25.1.8937393\simpleperf"
-$APP = "ro.alynsampmobile.launcher"
+$APP = "com.rawside.client.launcher"
 
 # Rekam 30 detik saat in-game (reproduksi lag-nya dulu)
 python "$SP\app_profiler.py" -p $APP --ndk_path "$env:ANDROID_HOME\ndk\25.1.8937393" -r "-g --duration 30" -o perf.data
@@ -72,9 +72,9 @@ Buka di https://ui.perfetto.dev, cek:
 Alternatif frame stats (khusus View-based, tetap berguna untuk jank):
 
 ```powershell
-adb shell dumpsys gfxinfo ro.alynsampmobile.launcher reset
+adb shell dumpsys gfxinfo com.rawside.client.launcher reset
 # ...main 1 menit...
-adb shell dumpsys gfxinfo ro.alynsampmobile.launcher
+adb shell dumpsys gfxinfo com.rawside.client.launcher
 ```
 
 ## 5. Latency jaringan (terpisah dari FPS)

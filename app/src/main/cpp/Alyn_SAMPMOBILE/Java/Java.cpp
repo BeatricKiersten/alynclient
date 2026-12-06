@@ -281,7 +281,7 @@ void Java::webDestroyAll()
 
 const std::string EXPECTED_SIGNATURE(OBFUSCATE("89cb277c5cd1a90145acb3c2a89cea995bfbd3b3e5ebe2b180d2248efc4aa041"));
 
-extern "C" JNIEXPORT jboolean JNICALL Java_ro_alynsampmobile_launcher_utils_SignatureChecker_nativeCheckSignature(JNIEnv* env, jclass clazz, jstring computedSignature)
+extern "C" JNIEXPORT jboolean JNICALL Java_com_rawside_client_launcher_utils_SignatureChecker_nativeCheckSignature(JNIEnv* env, jclass clazz, jstring computedSignature)
 {
 	const char* computedSignatureCStr = env->GetStringUTFChars(computedSignature, nullptr);
 	std::string computedSignatureStr(computedSignatureCStr);
@@ -291,7 +291,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_ro_alynsampmobile_launcher_utils_Sign
 	return JNI_TRUE;
 }
 
-extern "C" JNIEXPORT void JNICALL Java_ro_alynsampmobile_game_SAMP_initializeSAMP(JNIEnv* env, jobject sampObj, jobject uiObj, jstring gameDir, jboolean isOffline)
+extern "C" JNIEXPORT void JNICALL Java_com_rawside_client_game_SAMP_initializeSAMP(JNIEnv* env, jobject sampObj, jobject uiObj, jstring gameDir, jboolean isOffline)
 {
 	const char* gameDirCStr = env->GetStringUTFChars(gameDir, nullptr);
 	std::string gameDirStr(gameDirCStr);
@@ -303,7 +303,7 @@ extern "C" JNIEXPORT void JNICALL Java_ro_alynsampmobile_game_SAMP_initializeSAM
 	g_java = new Java(env, sampObj, uiObj);
 }
 
-extern "C" JNIEXPORT void JNICALL Java_ro_alynsampmobile_game_ui_UI_keyboardSend(JNIEnv* env, jobject obj, jbyteArray str)
+extern "C" JNIEXPORT void JNICALL Java_com_rawside_client_game_ui_UI_keyboardSend(JNIEnv* env, jobject obj, jbyteArray str)
 {
 	jboolean isCopy = true;
 	jbyte* msg = env->GetByteArrayElements(str, &isCopy);
@@ -318,7 +318,7 @@ extern "C" JNIEXPORT void JNICALL Java_ro_alynsampmobile_game_ui_UI_keyboardSend
 	env->ReleaseByteArrayElements(str, msg, JNI_ABORT);
 }
 
-extern "C" JNIEXPORT void JNICALL Java_ro_alynsampmobile_game_ui_UI_sendDialogResponse(JNIEnv* env, jobject obj, jint dialog_id, jint button_id, jint list_item, jbyteArray str)
+extern "C" JNIEXPORT void JNICALL Java_com_rawside_client_game_ui_UI_sendDialogResponse(JNIEnv* env, jobject obj, jint dialog_id, jint button_id, jint list_item, jbyteArray str)
 {
 	spdlog::info("Java_com_samp_game_ui_UI_sendDialogResponse");
 
@@ -336,7 +336,7 @@ extern "C" JNIEXPORT void JNICALL Java_ro_alynsampmobile_game_ui_UI_sendDialogRe
 	env->ReleaseByteArrayElements(str, msg, JNI_ABORT);
 }
 
-extern "C" JNIEXPORT void JNICALL Java_ro_alynsampmobile_game_ui_UI_sendWebEvent(JNIEnv* env, jobject obj, jint viewId, jstring event, jstring payload)
+extern "C" JNIEXPORT void JNICALL Java_com_rawside_client_game_ui_UI_sendWebEvent(JNIEnv* env, jobject obj, jint viewId, jstring event, jstring payload)
 {
 	const char* eventCStr = env->GetStringUTFChars(event, nullptr);
 	const char* payloadCStr = env->GetStringUTFChars(payload, nullptr);
@@ -347,7 +347,7 @@ extern "C" JNIEXPORT void JNICALL Java_ro_alynsampmobile_game_ui_UI_sendWebEvent
 	if (eventCStr) env->ReleaseStringUTFChars(event, eventCStr);
 }
 
-extern "C" JNIEXPORT void JNICALL Java_ro_alynsampmobile_game_ui_UI_sendWebClosed(JNIEnv* env, jobject obj, jint viewId)
+extern "C" JNIEXPORT void JNICALL Java_com_rawside_client_game_ui_UI_sendWebClosed(JNIEnv* env, jobject obj, jint viewId)
 {
 	WebRPC::SendClosedToServer((uint16_t) viewId);
 }

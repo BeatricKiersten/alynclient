@@ -202,9 +202,9 @@ the player can keep playing while the page is visible on top.
 |---|---|
 | `app/src/main/cpp/Alyn_SAMPMOBILE/Net/WebRPC.{h,cpp}` | client protocol implementation |
 | `app/src/main/cpp/Alyn_SAMPMOBILE/Java/Java.{h,cpp}` | JNI bridge (`web*` methods, send exports) |
-| `app/src/main/java/ro/alynsampmobile/game/ui/widgets/WebUI.java` | WebView overlay, bridge, shim |
-| `app/src/main/java/ro/alynsampmobile/game/ui/UI.java` | UI thread dispatch |
-| `app/src/main/java/ro/alynsampmobile/launcher/WebViewTestActivity.java` | offline WebView smoke test (Home button) |
+| `app/src/main/java/com/rawside/client/game/ui/widgets/WebUI.java` | WebView overlay, bridge, shim |
+| `app/src/main/java/com/rawside/client/game/ui/UI.java` | UI thread dispatch |
+| `app/src/main/java/com/rawside/client/launcher/WebViewTestActivity.java` | offline WebView smoke test (Home button) |
 | `app/src/main/assets/webui/index.html` | `/webtest` offline demo page |
 | `server/alynweb.inc` | Pawn API + RPC 209 handler |
 | `server/examples/webtest.pwn` | example filterscript |

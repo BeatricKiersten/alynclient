@@ -384,7 +384,7 @@ namespace HudTexture
 /* ------------------------------------------------------------------------- */
 
 extern "C" JNIEXPORT void JNICALL
-Java_ro_alynsampmobile_game_ui_widgets_OffscreenHud_nativePush(
+Java_com_rawside_client_game_ui_widgets_OffscreenHud_nativePush(
 	JNIEnv* env, jclass, jint id, jint w, jint h, jobject buffer, jint length,
 	jfloat x, jfloat y, jfloat boundsW, jfloat boundsH)
 {
@@ -429,21 +429,21 @@ Java_ro_alynsampmobile_game_ui_widgets_OffscreenHud_nativePush(
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_ro_alynsampmobile_game_ui_widgets_OffscreenHud_nativeSetVisible(
+Java_com_rawside_client_game_ui_widgets_OffscreenHud_nativeSetVisible(
 	JNIEnv*, jclass, jint id, jboolean visible)
 {
 	HudTexture::setVisible(id, visible != 0);
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_ro_alynsampmobile_game_ui_widgets_OffscreenHud_nativeDestroy(
+Java_com_rawside_client_game_ui_widgets_OffscreenHud_nativeDestroy(
 	JNIEnv*, jclass, jint id)
 {
 	HudTexture::destroy(id);
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_ro_alynsampmobile_game_ui_widgets_OffscreenHud_nativeDestroyAll(
+Java_com_rawside_client_game_ui_widgets_OffscreenHud_nativeDestroyAll(
 	JNIEnv*, jclass)
 {
 	HudTexture::destroyAll();
