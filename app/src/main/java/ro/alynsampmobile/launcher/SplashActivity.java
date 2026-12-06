@@ -100,7 +100,7 @@ public class SplashActivity extends AppCompatActivity implements GLSurfaceView.R
         glSurfaceView = findViewById(R.id.surface);
         glSurfaceView.setRenderer(this);
 
-        Toast.makeText(this, "Alyn SA-MP Mobile v" + BuildConfig.VERSION_NAME, Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, "RawSide client v1.1", Toast.LENGTH_SHORT).show();
 
         if (EasyPermissions.hasPermissions(this, permissions)) {
             startApp();

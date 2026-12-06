@@ -70,6 +70,8 @@ public class MainActivity extends AppCompatActivity implements MaxAdListener, Ma
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
 
+        // First launch: pick the graphics mode that fits this device.
+        Utils.applyAutoGraphicsMode(this);
         // Ads are disabled in this fork: the AppLovin unit id is a placeholder,
         // so loading it only causes repeated failed requests/retry backoff.
         // To re-enable, restore createInterstitialAd() with a real unit id and

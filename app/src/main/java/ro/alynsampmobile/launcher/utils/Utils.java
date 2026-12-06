@@ -1,10 +1,12 @@
 package ro.alynsampmobile.launcher.utils;
 
 import android.app.Activity;
+import android.app.ActivityManager;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.net.ConnectivityManager;
 import android.net.NetworkInfo;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
@@ -30,6 +32,7 @@ import java.text.CharacterIterator;
 import java.text.StringCharacterIterator;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -40,7 +43,6 @@ import okhttp3.Callback;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.Response;
-import ro.alynsampmobile.launcher.BuildConfig;
 import ro.alynsampmobile.launcher.ui.fragment.SupportPageFragment;
 
 @Obfuscate
@@ -135,8 +137,120 @@ public class Utils {
     public static String getChangelog() {
         // No online changelog anymore; return immediately so the dialog does
         // not freeze the UI thread on a dead request.
-        return "The app server has been retired, so the online changelog is no longer available.\n\n"
-                + "Client version: " + BuildConfig.VERSION_NAME;
+        return "RawSide client v1.1 — Awal yang baru\n\n"
+                + "• Brand baru: RawSide client (data & paket tetap ro.alynsampmobile, kompatibel penuh)\n"
+                + "• Mode grafis Potato / Full / Max + culling dunia 4 lapis untuk FPS stabil\n"
+                + "• Analisis perangkat otomatis: GPU, jumlah core CPU, dan RAM\n"
+                + "• UI launcher baru (Home / Play / Settings), perpindahan halaman lebih ringan\n"
+                + "• Halaman Play langsung menampilkan favorite servers";
+    }
+
+    // ==================== Device analysis ====================
+    // Graphics modes: 0 = Full, 1 = Potato, 2 = Max.
+
+    public static int getCpuCores() {
+        return Math.max(1, Runtime.getRuntime().availableProcessors());
+    }
+
+    public static float getTotalRamGb(Context ctx) {
+        try {
+            ActivityManager activityManager = (ActivityManager) ctx.getSystemService(Context.ACTIVITY_SERVICE);
+            if (activityManager == null) {
+                return 0f;
+            }
+
+            ActivityManager.MemoryInfo memoryInfo = new ActivityManager.MemoryInfo();
+            activityManager.getMemoryInfo(memoryInfo);
+            return memoryInfo.totalMem / (1024f * 1024f * 1024f);
+        } catch (Exception e) {
+            e.printStackTrace();
+            return 0f;
+        }
+    }
+
+    /**
+     * GPU family guess without a GL context (Adreno / Mali / PowerVR / Unknown),
+     * based on SoC identifiers exposed by the platform.
+     */
+    public static String getGpuFamily() {
+        String raw = (Build.HARDWARE + " " + Build.BOARD + " " + Build.MANUFACTURER + " "
+                + (Build.VERSION.SDK_INT >= 31 ? Build.SOC_MODEL : "") + " " + Build.FINGERPRINT).toLowerCase(Locale.ROOT);
+
+        if (raw.contains("adreno") || raw.contains("qcom") || raw.contains("msm")
+                || raw.contains("sdm") || raw.contains("sm6") || raw.contains("sm7")
+                || raw.contains("sm8") || raw.contains("bengal") || raw.contains("holi")) {
+            return "Adreno";
+        }
+
+        // Older MediaTek (MT65xx) and some Intel SoCs shipped PowerVR.
+        if (raw.contains("powervr") || raw.contains("sgx") || raw.contains("mt65")) {
+            return "PowerVR";
+        }
+
+        if (raw.contains("mali") || raw.contains("exynos") || raw.contains("universal")
+                || raw.contains("kirin") || raw.contains("hi36") || raw.contains("mediatek")
+                || raw.contains("mt67") || raw.contains("k69") || raw.contains("sp98")) {
+            return "Mali";
+        }
+
+        return "Unknown";
+    }
+
+    /**
+     * Recommended graphics mode for this device:
+     * RAM <= 4 GB -> Potato, RAM >= 8 GB -> Max,
+     * then CPU cores: <= 4 -> Potato, >= 8 -> Full.
+     */
+    public static int getRecommendedGraphicsMode(Context ctx) {
+        float ram = getTotalRamGb(ctx);
+        int cores = getCpuCores();
+
+        if (ram > 0f && ram <= 4.0f) {
+            return 1; // Potato
+        }
+
+        // 8 GB devices usually report ~7.3-7.8 GB of usable memory.
+        if (ram >= 7.3f) {
+            return 2; // Max
+        }
+
+        if (cores <= 4) {
+            return 1; // Potato
+        }
+
+        return 0; // Full
+    }
+
+    public static String getGraphicsModeLabel(int mode) {
+        if (mode == 1) {
+            return "Potato";
+        }
+        if (mode == 2) {
+            return "Max";
+        }
+        return "Full";
+    }
+
+    /**
+     * On the very first launch, pick the graphics mode that fits the device.
+     * Manual changes made later in Settings are never overridden.
+     */
+    public static void applyAutoGraphicsMode(Context ctx) {
+        try {
+            SharedPreferences prefs = ctx.getSharedPreferences("samp_settings", Context.MODE_PRIVATE);
+            if (prefs.getBoolean("graphics_auto_done", false)) {
+                return;
+            }
+
+            int mode = getRecommendedGraphicsMode(ctx);
+            prefs.edit()
+                    .putInt("graphics_mode", mode)
+                    .putBoolean("graphics_auto_done", true)
+                    .apply();
+            saveSettings(ctx);
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
     }
 
     public static void fetchFaqs(FaqCallback callback) {
