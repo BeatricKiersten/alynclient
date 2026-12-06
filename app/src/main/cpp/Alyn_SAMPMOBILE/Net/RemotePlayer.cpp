@@ -30,7 +30,7 @@ CRemotePlayer::CRemotePlayer()
 
 	m_bStreamedOut = false;
 	m_bHasLastVisualPos = false;
-	m_vecLastVisualPos = {0.0f, 0.0f, 0.0f};
+	m_vecLastVisualPos = sa::CVector(0.0f, 0.0f, 0.0f);
 
 	ResetAllSyncAttributes();
 }
