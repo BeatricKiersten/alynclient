@@ -103,6 +103,14 @@ public:
 
 	float GetDistanceFromLocalPlayer();
 
+	// Distance culling: remove/add the GTA ped without destroying the remote
+	// player or its sync state.
+	bool IsStreamedOut() const { return m_bStreamedOut; }
+	bool HasLastVisualPos() const { return m_bHasLastVisualPos; }
+	const sa::CVector& GetLastVisualPos() const { return m_vecLastVisualPos; }
+	void StreamOutVisual();
+	void StreamInVisual();
+
 	void ShowGlobalMarker(short sPosX, short sPosY, short sPosZ);
 	void HideGlobalMarker();
 
@@ -153,6 +161,10 @@ private:
 
 	CPlayerPed* m_pPlayerPed;
 	uint32_t m_dwMarker;
+
+	bool m_bStreamedOut;
+	bool m_bHasLastVisualPos;
+	sa::CVector m_vecLastVisualPos;
 
 	bool m_bGlobalMarkerShown;
 };

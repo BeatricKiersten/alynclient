@@ -42,6 +42,11 @@ list(FILTER SOURCE_FILES EXCLUDE REGEX "UI/HudTexture\\.cpp$")
 list(APPEND SOURCE_FILES
         UI/HudTexture.cpp)
 
+# Explicit: distance culling helper. New file, so name it for incremental builds.
+list(FILTER SOURCE_FILES EXCLUDE REGEX "Game/Cull\\.cpp$")
+list(APPEND SOURCE_FILES
+        Game/Cull.cpp)
+
 add_library(${PROJECT_NAME} SHARED
         ${INCLUDE_FILES}
         ${SOURCE_FILES})

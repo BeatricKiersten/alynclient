@@ -2,6 +2,7 @@
 #include <EGL/egl.h>
 
 #include "Game.h"
+#include "Cull.h"
 #include "../UI/UI.h"
 #include "../UI/HudTexture.h"
 #include "../Net/NetGame.h"
@@ -586,6 +587,19 @@ DECL_HOOK(int32_t, CObject_Render, sa::CObject *_this)
 		pObject = pObjectPool->FindObjectFromGtaPtr(_this);
 		if (pObject)
 		{
+			// Force-rendered objects (e.g. moved outside the world bounds) must
+			// always be drawn. Everything else can be skipped once it is far
+			// enough or already streamed out.
+			if (!pObject->m_bForceRender)
+			{
+				const sa::CVector& pos = _this->GetPosition();
+				if (pObject->m_bStreamedOut ||
+						Cull::DistanceSqTo(pos.x, pos.y, pos.z) > Cull::ObjectRenderDistanceSq())
+				{
+					return 0;
+				}
+			}
+
 			pObject->TryChangeToCustomObjectMaterial();
 		}
 	}
@@ -628,6 +642,7 @@ DECL_HOOK(void, CRenderer_PreRender)
 	Patches::applyPotatoRuntime();
 	CRenderer_PreRender();
 	Patches::applyPotatoRuntime();
+	Cull::Update();
 }
 
 DECL_HOOK(void, CWorld_ProcessPedsAfterPreRender)
@@ -719,6 +734,10 @@ DECL_HOOK(int, TextureDatabaseRuntime_GetEntry, uintptr_t _this, const char *a2,
 DECL_HOOK(void, CGame_Process)
 {
 	CGame_Process();
+
+	// Refresh the culling reference/thresholds once per game frame, before the
+	// pools below decide what to stream out.
+	Cull::Update();
 
 	if (pNetGame)
 	{

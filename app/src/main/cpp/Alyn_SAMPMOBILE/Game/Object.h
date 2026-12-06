@@ -87,6 +87,11 @@ public:
 	void ChangeToCustomObjectMaterial();
 	void ChangeToOriginalObjectMaterial();
 
+	// Distance culling: remove/add the GTA entity from the world without
+	// destroying the SA-MP object or its model.
+	void StreamOut();
+	void StreamIn();
+
 public:
 	bool m_bHasCustomObjectMaterial;
 	MATERIAL_OBJECT m_Material[MAX_MATERIALS];
@@ -108,6 +113,7 @@ public:
 
 	bool m_bAttachedToPed;
 	bool m_bForceRender;
+	bool m_bStreamedOut;
 
 	uint8_t m_byteMoving;
 

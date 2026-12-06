@@ -1,4 +1,5 @@
 #include "../Game/Game.h"
+#include "../Game/Cull.h"
 #include "NetGame.h"
 
 CPlayerPool::CPlayerPool()
@@ -28,6 +29,62 @@ CPlayerPool::~CPlayerPool()
 
 void CPlayerPool::Process()
 {
+	// Distance stream-out for on-foot remote players. Unlike vehicles, remote
+	// peds used to stay in the world (and keep animating) no matter how far
+	// away they were. Run the decision pass at ~2 Hz and keep it separate from
+	// the per-frame sync processing below.
+	static uint32_t s_dwLastStreamTick = 0;
+	uint32_t dwNow = GetTickCount();
+
+	if (s_dwLastStreamTick == 0) {
+		s_dwLastStreamTick = dwNow;
+	}
+
+	if ((dwNow - s_dwLastStreamTick) >= 500) {
+		s_dwLastStreamTick = dwNow;
+
+		for (PLAYERID playerId = 0; playerId < MAX_PLAYERS; playerId++) {
+			if (playerId == m_LocalPlayerID || !m_bPlayerSlotState[playerId]) {
+				continue;
+			}
+
+			CRemotePlayer* pRemotePlayer = GetAt(playerId);
+			if (!pRemotePlayer || !pRemotePlayer->IsActive()) {
+				continue;
+			}
+
+			CPlayerPed* pPlayerPed = pRemotePlayer->GetPlayerPed();
+			if (!pPlayerPed || !pPlayerPed->m_entity) {
+				continue;
+			}
+
+			if (pRemotePlayer->GetState() != PLAYER_STATE_ONFOOT || pPlayerPed->IsInVehicle()) {
+				if (pRemotePlayer->IsStreamedOut()) {
+					pRemotePlayer->StreamInVisual();
+				}
+				continue;
+			}
+
+			// A streamed-out ped is not simulated, so its entity position is
+			// frozen at the removal point. Use the latest network position
+			// instead, otherwise a player walking back towards us would never
+			// get streamed in again.
+			const sa::CVector& pos = (pRemotePlayer->IsStreamedOut() && pRemotePlayer->HasLastVisualPos())
+					? pRemotePlayer->GetLastVisualPos()
+					: pPlayerPed->m_entity->GetPosition();
+			float fDistanceSq = Cull::DistanceSqTo(pos.x, pos.y, pos.z);
+
+			if (!pRemotePlayer->IsStreamedOut()) {
+				if (fDistanceSq > Cull::PedStreamOutDistanceSq()) {
+					pRemotePlayer->StreamOutVisual();
+				}
+			}
+			else if (fDistanceSq < Cull::PedStreamInDistanceSq()) {
+				pRemotePlayer->StreamInVisual();
+			}
+		}
+	}
+
 	for (PLAYERID playerId = 0; playerId < MAX_PLAYERS; playerId++) {
 		if (m_bPlayerSlotState[playerId]) {
 			GetAt(playerId)->Process();

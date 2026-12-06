@@ -1,4 +1,5 @@
 #include "../Game/Game.h"
+#include "../Game/Cull.h"
 #include "NetGame.h"
 
 extern Game* pGame;
@@ -128,9 +129,54 @@ void CObjectPool::Process()
 	uint32_t dwThisTick = GetTickCount();
 	float fElapsedTime = (dwThisTick - s_dwLastTick) / 1000.0f;
 
+	// Distance stream-out pass at ~2 Hz. Objects outside the render range are
+	// removed from the game world (not deleted); they are added back when the
+	// player gets closer. Attached and moving objects are left alone because
+	// their state is driven by a parent or by CObject::Process().
+	static uint32_t s_dwLastStreamTick = 0;
+	if (s_dwLastStreamTick == 0) {
+		s_dwLastStreamTick = dwThisTick;
+	}
+
+	if ((dwThisTick - s_dwLastStreamTick) >= 500) {
+		s_dwLastStreamTick = dwThisTick;
+
+		for (OBJECTID i = 0; i < MAX_OBJECTS; i++) {
+			CObject* pObject = m_pObjects[i];
+			if (!pObject || !m_bObjectSlotState[i] || !pObject->m_entity) {
+				continue;
+			}
+
+			if (pObject->m_bForceRender ||
+					pObject->m_bAttachedToPed ||
+					pObject->m_AttachedVehicleID != INVALID_VEHICLE_ID ||
+					pObject->m_AttachedObjectID != INVALID_OBJECT_ID ||
+					(pObject->m_byteMoving & 1)) {
+				continue;
+			}
+
+			const sa::CVector& pos = pObject->m_entity->GetPosition();
+			float fDistanceSq = Cull::DistanceSqTo(pos.x, pos.y, pos.z);
+
+			if (!pObject->m_bStreamedOut) {
+				// Only flag objects that are actually in the world; an object
+				// that is already not added must not be force-added later.
+				if (fDistanceSq > Cull::ObjectStreamOutDistanceSq() && pObject->m_entity->m_pMovingList) {
+					pObject->StreamOut();
+					pObject->m_bStreamedOut = true;
+				}
+			}
+			else if (fDistanceSq < Cull::ObjectStreamInDistanceSq()) {
+				pObject->StreamIn();
+				pObject->m_bStreamedOut = false;
+			}
+		}
+	}
+
 	for (OBJECTID i = 0; i < MAX_OBJECTS; i++) {
-		if (m_bObjectSlotState[i]) {
-			m_pObjects[i]->Process(fElapsedTime);
+		CObject* pObject = m_pObjects[i];
+		if (m_bObjectSlotState[i] && pObject && !pObject->m_bStreamedOut) {
+			pObject->Process(fElapsedTime);
 		}
 	}
 
@@ -153,8 +199,9 @@ void CObjectPool::ProcessMaterialText()
 	s_dwLastProcessTick = dwNow;
 
 	for (OBJECTID ObjectID = 0; ObjectID < MAX_OBJECTS; ObjectID++) {
-		if (m_pObjects[ObjectID] && m_bObjectSlotState[ObjectID]) {
-			m_pObjects[ObjectID]->ProcessMaterialText();
+		CObject* pObject = m_pObjects[ObjectID];
+		if (pObject && m_bObjectSlotState[ObjectID] && !pObject->m_bStreamedOut) {
+			pObject->ProcessMaterialText();
 		}
 	}
 }

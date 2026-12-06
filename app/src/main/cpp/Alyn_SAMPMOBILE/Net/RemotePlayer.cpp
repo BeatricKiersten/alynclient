@@ -28,6 +28,10 @@ CRemotePlayer::CRemotePlayer()
 	m_bWasAnimSettedFlag = false;
 	m_usPlayingAnimIndex = 0;
 
+	m_bStreamedOut = false;
+	m_bHasLastVisualPos = false;
+	m_vecLastVisualPos = {0.0f, 0.0f, 0.0f};
+
 	ResetAllSyncAttributes();
 }
 
@@ -53,6 +57,21 @@ void CRemotePlayer::Process()
 	RwMatrix matVehicle;
 
 	if (IsActive()) {
+		// While the ped is streamed out, keep processing only the network side.
+		// Visual/animation work is skipped until it is added back. If the player
+		// changed state (entered a vehicle, died, etc.), stream in immediately so
+		// normal processing can resume.
+		if (m_bStreamedOut) {
+			if (GetState() != PLAYER_STATE_ONFOOT || m_pPlayerPed->IsInVehicle()) {
+				StreamInVisual();
+			}
+			else {
+				// Keep the pending sync flag so the latest position/animation is
+				// applied immediately once the ped is streamed in again.
+				return;
+			}
+		}
+
 		// walk handling
 		if (GetState() == PLAYER_STATE_ONFOOT && m_byteUpdateFromNetwork == UPDATE_TYPE_ONFOOT && !m_pPlayerPed->IsInVehicle()) {
 			// If the user has sent X, Y or Z offsets we need to 'attach' him to the car using these offsets
@@ -425,6 +444,8 @@ bool CRemotePlayer::Spawn(uint8_t byteTeam, int iSkin, sa::CVector* vecPos, floa
 		}
 
 		m_pPlayerPed = pPlayerPed;
+		m_bStreamedOut = false;
+		m_bHasLastVisualPos = false;
 		m_fReportedHealth = pPlayerPed->GetHealth();
 		pPlayerPed->SetKeys(0, 0, 0);
 		if (byteFightingStyle != 4) {
@@ -448,6 +469,8 @@ void CRemotePlayer::Remove()
 		m_pPlayerPed = nullptr;
 	}
 
+	m_bStreamedOut = false;
+	m_bHasLastVisualPos = false;
 	SetState(PLAYER_STATE_NONE);
 	m_bShowNameTag = true;
 }
@@ -474,6 +497,14 @@ void CRemotePlayer::StoreOnFootFullSyncData(ONFOOT_SYNC_DATA* ofSync, uint32_t d
 		m_byteUpdateFromNetwork = UPDATE_TYPE_ONFOOT;
 		m_dwLastRecvTick = GetTickCount();
 		m_byteSpecialAction = ofSync->byteSpecialAction;
+
+		// While streamed out the ped is not simulated, so track the latest
+		// network position here. StreamInVisual() uses it to place the ped at
+		// its current position instead of the stale pre-stream-out position.
+		if (m_bStreamedOut) {
+			m_vecLastVisualPos = m_onFootSync.vecPos;
+			m_bHasLastVisualPos = true;
+		}
 
 		if (m_onFootSync.dwAnimation < 0) {
 			m_onFootSync.dwAnimation = 0;
@@ -934,6 +965,55 @@ float CRemotePlayer::GetDistanceFromLocalPlayer()
 	}
 	else {
 		return m_pPlayerPed->GetDistanceFromLocalPlayerPed();
+	}
+}
+
+void CRemotePlayer::StreamOutVisual()
+{
+	if (!m_pPlayerPed || m_bStreamedOut) {
+		return;
+	}
+
+	if (GetState() != PLAYER_STATE_ONFOOT || m_pPlayerPed->IsInVehicle() || !m_pPlayerPed->IsAdded()) {
+		return;
+	}
+
+	// Keep peds that are surfing on a moving entity or using a jetpack in the
+	// world: their visual state is driven by a parent entity / special task and
+	// removing them would detach it.
+	if (IsSurfing() || m_byteSpecialAction == SPECIAL_ACTION_USEJETPACK) {
+		return;
+	}
+
+	if (m_pPlayerPed->m_entity) {
+		m_vecLastVisualPos = m_pPlayerPed->m_entity->GetPosition();
+		m_bHasLastVisualPos = true;
+	}
+
+	m_pPlayerPed->Remove();
+	m_bStreamedOut = true;
+}
+
+void CRemotePlayer::StreamInVisual()
+{
+	if (!m_pPlayerPed || !m_bStreamedOut) {
+		return;
+	}
+
+	if (m_pPlayerPed->m_ped) {
+		RwMatrix mat = m_pPlayerPed->m_ped->GetMatrix().ToRwMatrix();
+		if (m_bHasLastVisualPos) {
+			mat.pos = m_vecLastVisualPos;
+		}
+		m_pPlayerPed->m_ped->SetMatrix((sa::CMatrix&) mat);
+	}
+
+	m_pPlayerPed->Add();
+	m_bStreamedOut = false;
+
+	// Restore the last known animation; the next sync will correct it if needed.
+	if (m_usPlayingAnimIndex) {
+		m_pPlayerPed->PlayAnimByIdx(m_usPlayingAnimIndex, 4.0f);
 	}
 }
 //Other players enter the vehicle

@@ -74,6 +74,7 @@ CObject::CObject(int iModel, sa::CVector vecPos, sa::CVector vecRot, float fDraw
 	m_pLastObjectMaterialRwObject = nullptr;
 
 	m_bForceRender = false;
+	m_bStreamedOut = false;
 }
 
 CObject::~CObject()
@@ -821,5 +822,27 @@ void CObject::ChangeToOriginalObjectMaterial()
 				}
 			}
 		}
+	}
+}
+
+void CObject::StreamOut()
+{
+	if (!m_entity || IsEntityPlaceable(m_entity)) {
+		return;
+	}
+
+	if (m_entity->m_pMovingList) {
+		Memory::callFunction<void>("_ZN6CWorld6RemoveEP7CEntity", m_entity);
+	}
+}
+
+void CObject::StreamIn()
+{
+	if (!m_entity || IsEntityPlaceable(m_entity)) {
+		return;
+	}
+
+	if (!m_entity->m_pMovingList) {
+		Memory::callFunction<void>("_ZN6CWorld3AddEP7CEntity", m_entity);
 	}
 }
