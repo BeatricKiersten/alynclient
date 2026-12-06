@@ -56,9 +56,8 @@ public class Utils {
     public static String faqURL = "https://alynsampmobile.pro/faq.json";
 
     // Pinned RawSide server, always shown first on the Play page.
-    // TODO: replace with the real RawSide server address.
-    public static final String RAWSIDE_HOST = "rawside.invalid";
-    public static final String RAWSIDE_PORT = "7777";
+    public static final String RAWSIDE_HOST = "137.66.5.160";
+    public static final String RAWSIDE_PORT = "5003";
 
     private static List<SupportPageFragment.FAQItem> cachedFaqs = null;
 

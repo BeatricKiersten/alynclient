@@ -5,6 +5,7 @@ import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
 import android.view.inputmethod.EditorInfo;
 import android.widget.Toast;
 
@@ -34,6 +35,7 @@ public class ServersPageFragment extends Fragment {
     private ServerAdapter serverAdapter;
     private List<ServerModel> serverModel;
     private SwipeRefreshLayout swipeRefreshLayout;
+    private RecyclerView recyclerView;
 
     @Override
     public View onCreateView(LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
@@ -42,6 +44,7 @@ public class ServersPageFragment extends Fragment {
         serverModel = new ArrayList<>();
 
         RecyclerView recyclerView = view.findViewById(R.id.servers_list);
+        this.recyclerView = recyclerView;
         recyclerView.setLayoutManager(new LinearLayoutManager(view.getContext()));
         recyclerView.setHasFixedSize(true);
 
@@ -115,6 +118,35 @@ public class ServersPageFragment extends Fragment {
         refreshServers();
 
         return view;
+    }
+
+    /**
+     * "Play now" from the Home page: opens the connect dialog of the first
+     * server in the list (RawSide), the same as tapping it manually.
+     */
+    public void openFirstServer() {
+        if (recyclerView == null || serverAdapter == null || serverAdapter.getItemCount() == 0) {
+            return;
+        }
+
+        RecyclerView.ViewHolder holder = recyclerView.findViewHolderForAdapterPosition(0);
+        if (holder != null) {
+            holder.itemView.performClick();
+            return;
+        }
+
+        // The list was still hidden (first time opening straight from Home):
+        // wait for the layout pass, then simulate the tap.
+        recyclerView.getViewTreeObserver().addOnGlobalLayoutListener(new ViewTreeObserver.OnGlobalLayoutListener() {
+            @Override
+            public void onGlobalLayout() {
+                recyclerView.getViewTreeObserver().removeOnGlobalLayoutListener(this);
+                RecyclerView.ViewHolder viewHolder = recyclerView.findViewHolderForAdapterPosition(0);
+                if (viewHolder != null) {
+                    viewHolder.itemView.performClick();
+                }
+            }
+        });
     }
 
     private void performSearch(String query) {

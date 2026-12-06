@@ -74,6 +74,7 @@
     <string name="section_chat">CHAT</string>
     <string name="section_advanced">ADVANCED</string>
     <string name="version">v1.0</string>
+    <string name="version_label">Version 1.0</string>
     <string name="play_now">Play now</string>
     <string name="your_favorite_servers">Your favorite servers</string>
     <string name="play_subtitle">Pick a server and jump in</string>

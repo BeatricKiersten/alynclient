@@ -7,11 +7,9 @@
 
     <androidx.fragment.app.FragmentContainerView
         android:id="@+id/fragmentContainer"
-        android:name="ro.alynsampmobile.launcher.ui.fragment.InformationPageFragment"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:layout_above="@+id/bottomBar"
-        tools:layout="@layout/fragment_information_page" />
+        android:layout_above="@+id/bottomBar" />
 
     <LinearLayout
         android:id="@+id/bottomBar"
@@ -27,7 +25,7 @@
         android:paddingTop="@dimen/_10sdp"
         android:paddingEnd="@dimen/_15sdp"
         android:paddingBottom="@dimen/_10sdp"
-        android:weightSum="4">
+        android:weightSum="3">
 
         <LinearLayout
             android:id="@+id/homeLayout"
@@ -119,38 +117,6 @@
                 android:fontFamily="@font/montserrat_bold"
                 android:text="@string/settings"
                 android:textColor="@color/settings"
-                android:textSize="@dimen/_14ssp"
-                android:textStyle="bold"
-                android:visibility="gone" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/supportLayout"
-            android:layout_width="wrap_content"
-            android:layout_height="@dimen/_40sdp"
-            android:layout_weight="1"
-            android:background="@android:color/transparent"
-            android:gravity="center"
-            android:orientation="horizontal"
-            android:paddingStart="@dimen/_4sdp"
-            android:paddingEnd="@dimen/_4sdp">
-
-            <ImageView
-                android:id="@+id/supportImage"
-                android:layout_width="@dimen/_20sdp"
-                android:layout_height="wrap_content"
-                android:adjustViewBounds="true"
-                android:contentDescription="@string/support"
-                android:src="@drawable/support_icon" />
-
-            <TextView
-                android:id="@+id/supportTxt"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="@dimen/_7sdp"
-                android:fontFamily="@font/montserrat_bold"
-                android:text="@string/support"
-                android:textColor="@color/support"
                 android:textSize="@dimen/_14ssp"
                 android:textStyle="bold"
                 android:visibility="gone" />

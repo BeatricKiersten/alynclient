@@ -1,8 +1,6 @@
 package ro.alynsampmobile.launcher.ui.fragment;
 
 import android.content.Context;
-import android.content.DialogInterface;
-import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.text.Editable;
@@ -15,7 +13,6 @@ import android.widget.CompoundButton;
 import android.widget.Switch;
 import android.widget.TextView;
 
-import androidx.appcompat.app.AlertDialog;
 import androidx.fragment.app.Fragment;
 
 import com.google.android.material.button.MaterialButton;
@@ -28,7 +25,6 @@ import java.util.Map;
 import java.util.function.Function;
 
 import ro.alynsampmobile.launcher.R;
-import ro.alynsampmobile.launcher.SplashActivity;
 import ro.alynsampmobile.launcher.utils.Utils;
 
 @Obfuscate
@@ -50,9 +46,8 @@ public class SettingsPageFragment extends Fragment {
             "30 FPS", "45 FPS", "60 FPS", "90 FPS", "120 FPS"
     };
 
-    private MaterialAutoCompleteTextView samp_version, render_scale, graphics_mode, fps_limit;
-    private Switch voice, timestamp, fullscreen, displayfps, systemkeyboard, modify_files;
-    private MaterialButton data_full, data_lite, restore_button;
+    private MaterialAutoCompleteTextView render_scale, graphics_mode, fps_limit;
+    private Switch voice, timestamp, fullscreen, displayfps, systemkeyboard;
     private MaterialButton chat_minus, chat_strings, chat_plus;
     private TextInputEditText chatposx, chatposy, chatsizex, chatsizey, fontsize;
     private SharedPreferences settings_prefs;
@@ -74,7 +69,6 @@ public class SettingsPageFragment extends Fragment {
     }
 
     private void initViews(View view) {
-        samp_version = view.findViewById(R.id.samp_version);
         render_scale = view.findViewById(R.id.render_scale);
         graphics_mode = view.findViewById(R.id.graphics_mode);
         fps_limit = view.findViewById(R.id.fps_limit);
@@ -83,10 +77,6 @@ public class SettingsPageFragment extends Fragment {
         fullscreen = view.findViewById(R.id.fullscreen_switch);
         displayfps = view.findViewById(R.id.displayfps_switch);
         systemkeyboard = view.findViewById(R.id.systemkeyboard_switch);
-        modify_files = view.findViewById(R.id.modify_switch);
-        data_full = view.findViewById(R.id.data_full);
-        data_lite = view.findViewById(R.id.data_lite);
-        restore_button = view.findViewById(R.id.restore_button);
         chat_minus = view.findViewById(R.id.chat_minus);
         chat_strings = view.findViewById(R.id.chat_strings);
         chat_plus = view.findViewById(R.id.chat_plus);
@@ -103,12 +93,6 @@ public class SettingsPageFragment extends Fragment {
     }
 
     private void setupListeners() {
-        String[] items = {"0.3.7", "0.3.7-R4"};
-        ArrayAdapter<String> selectCoreAdapter = new ArrayAdapter<>(requireContext(), R.layout.layout_setting_version, items);
-        samp_version.setAdapter(selectCoreAdapter);
-        samp_version.setText(items[settings_prefs.getInt("samp_version", 0)], false);
-        samp_version.setOnItemClickListener((adapterView, v, i, l) -> savePreference("samp_version", i));
-
         ArrayAdapter<String> renderScaleAdapter = new ArrayAdapter<>(requireContext(), R.layout.layout_setting_version, RENDER_SCALE_LABELS);
         render_scale.setAdapter(renderScaleAdapter);
         render_scale.setOnItemClickListener((adapterView, v, i, l) -> savePreference("render_scale", RENDER_SCALE_VALUES[i]));
@@ -126,8 +110,6 @@ public class SettingsPageFragment extends Fragment {
         savePreference("game_version", 0);
 
         setupSwitchListeners();
-        setupDataButtons();
-        setupRestoreButton();
         setupChatButtons();
         setupTextWatchers();
     }
@@ -143,61 +125,12 @@ public class SettingsPageFragment extends Fragment {
         for (Map.Entry<CompoundButton, String> entry : switchMap.entrySet()) {
             setupSwitch(entry.getKey(), entry.getValue());
         }
-
-        setupSwitchWithWarning(modify_files);
     }
 
     private void setupSwitch(CompoundButton switchButton, String key) {
         switchButton.setOnCheckedChangeListener(null);
         switchButton.setChecked(settings_prefs.getBoolean(key, false));
         switchButton.setOnCheckedChangeListener((buttonView, isChecked) -> savePreference(key, isChecked));
-    }
-
-    private void setupSwitchWithWarning(CompoundButton switchButton) {
-        switchButton.setOnCheckedChangeListener(null);
-        switchButton.setChecked(settings_prefs.getBoolean("modify_files", false));
-
-        switchButton.setOnCheckedChangeListener((buttonView, isChecked) -> {
-            if (isChecked && buttonView.isPressed()) {
-                showAlertDialog("If you enable this feature, the launcher will not ask you to update game files anymore. If you face crashes, disable this option and update game files!",
-                        (dialog, which) -> dialog.dismiss(), (dialog, which) -> {
-                            switchButton.setChecked(false);
-                            dialog.dismiss();
-                        });
-            }
-            savePreference("modify_files", isChecked);
-        });
-    }
-
-    private void setupDataButtons() {
-        data_full.setOnClickListener(v -> handleDataChange("full", data_full));
-        data_lite.setOnClickListener(v -> handleDataChange("lite", data_lite));
-    }
-
-    private void setupRestoreButton() {
-        restore_button.setOnClickListener(v -> showAlertDialog("Are you sure you want to restore default settings?", (dialog, which) -> {
-            Utils.restoreSettings(requireContext());
-            setWidgetsForSettings();
-            dialog.dismiss();
-        }, (dialog, which) -> dialog.dismiss()));
-    }
-
-    private void handleDataChange(String type, MaterialButton button) {
-        if (settings_prefs.getString("files_type", "none").equals(type)) {
-            button.setChecked(true);
-            return;
-        }
-
-        showAlertDialog("Are you sure you want to change the game files to " + type + "?", (dialog, which) -> {
-                    savePreference("files_type", type);
-                    Intent intent = new Intent(getContext(), SplashActivity.class);
-                    startActivity(intent);
-                    requireActivity().finish();
-                },
-                (dialog, which) -> {
-                    button.setChecked(false);
-                    dialog.dismiss();
-                });
     }
 
     private void setupChatButtons() {
@@ -266,15 +199,10 @@ public class SettingsPageFragment extends Fragment {
         switchMap.put(fullscreen, "fullscreen");
         switchMap.put(displayfps, "display_fps");
         switchMap.put(voice, "voice_chat");
-        switchMap.put(modify_files, "modify_files");
 
         for (Map.Entry<CompoundButton, String> entry : switchMap.entrySet()) {
             entry.getKey().setChecked(settings_prefs.getBoolean(entry.getValue(), false));
         }
-
-        String fileType = settings_prefs.getString("files_type", "none");
-        data_full.setChecked("full".equals(fileType));
-        data_lite.setChecked("lite".equals(fileType));
 
         chat_strings.setText(String.valueOf(settings_prefs.getInt("chat_strings", 5)));
         chatposx.setText(String.valueOf(settings_prefs.getInt("chat_posx", 100)));
@@ -341,14 +269,5 @@ public class SettingsPageFragment extends Fragment {
 
         editor.apply();
         Utils.saveSettings(getContext());
-    }
-
-    private void showAlertDialog(String message, DialogInterface.OnClickListener positiveListener, DialogInterface.OnClickListener negativeListener) {
-        new AlertDialog.Builder(requireActivity())
-                .setTitle("Warning:")
-                .setMessage(message)
-                .setPositiveButton("OK", positiveListener)
-                .setNegativeButton("Cancel", negativeListener)
-                .show();
     }
 }

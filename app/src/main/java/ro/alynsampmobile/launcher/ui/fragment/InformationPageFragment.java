@@ -6,14 +6,13 @@ import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.TextView;
 
 import androidx.appcompat.app.AlertDialog;
 import androidx.fragment.app.Fragment;
 
 import com.joom.paranoid.Obfuscate;
 
-import ro.alynsampmobile.launcher.BuildConfig;
+import ro.alynsampmobile.launcher.MainActivity;
 import ro.alynsampmobile.launcher.R;
 import ro.alynsampmobile.launcher.databinding.FragmentInformationPageBinding;
 import ro.alynsampmobile.launcher.utils.Utils;
@@ -26,16 +25,11 @@ public class InformationPageFragment extends Fragment {
     public View onCreateView(LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
         binding = FragmentInformationPageBinding.inflate(inflater, container, false);
 
-        TextView version = binding.appVersion;
-        if (version != null) {
-            version.setText("v" + BuildConfig.VERSION_NAME);
-        }
-
-        // Quick actions: jump straight to the Play / Settings tabs.
+        // Play now: jump straight to the first server's connect dialog
+        // (same behaviour as tapping that server on the Play page).
         binding.quickPlay.setOnClickListener(v -> {
-            View playTab = requireActivity().findViewById(R.id.playLayout);
-            if (playTab != null) {
-                playTab.performClick();
+            if (requireActivity() instanceof MainActivity) {
+                ((MainActivity) requireActivity()).openPlayAndFirstServer();
             }
         });
 

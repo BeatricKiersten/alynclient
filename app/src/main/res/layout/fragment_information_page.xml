@@ -105,10 +105,11 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/quickSettings"
-                style="?attr/materialButtonOutlinedStyle"
+                style="@style/Widget.Material3.Button"
                 android:layout_width="0dp"
                 android:layout_height="@dimen/_44sdp"
                 android:layout_weight="1"
+                android:backgroundTint="#241F38"
                 android:fontFamily="@font/montserrat_bold"
                 android:text="@string/settings"
                 android:textAllCaps="false"
@@ -120,142 +121,17 @@
                 app:iconTint="@color/colorPrimary" />
         </LinearLayout>
 
-        <!-- ============ FEATURES ============ -->
+        <!-- ============ VERSION ============ -->
         <TextView
-            style="@style/HomeSection"
-            android:text="FEATURES" />
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:baselineAligned="false"
-            android:orientation="horizontal">
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:background="@drawable/card_dark"
-                android:orientation="vertical"
-                android:padding="@dimen/_12sdp">
-
-                <ImageView
-                    android:layout_width="@dimen/_28sdp"
-                    android:layout_height="@dimen/_28sdp"
-                    android:background="@drawable/icon_tile_purple"
-                    android:contentDescription="@string/todo"
-                    android:padding="@dimen/_6sdp"
-                    android:src="@drawable/ic_star"
-                    app:tint="@color/colorPrimary" />
-
-                <TextView
-                    style="@style/FeatureTitle"
-                    android:text="Performance" />
-
-                <TextView
-                    style="@style/FeatureCaption"
-                    android:text="Potato &amp; Max modes" />
-            </LinearLayout>
-
-            <Space
-                android:layout_width="@dimen/_10sdp"
-                android:layout_height="1dp" />
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:background="@drawable/card_dark"
-                android:orientation="vertical"
-                android:padding="@dimen/_12sdp">
-
-                <ImageView
-                    android:layout_width="@dimen/_28sdp"
-                    android:layout_height="@dimen/_28sdp"
-                    android:background="@drawable/icon_tile_purple"
-                    android:contentDescription="@string/todo"
-                    android:padding="@dimen/_6sdp"
-                    android:src="@drawable/ic_settings"
-                    app:tint="@color/colorPrimary" />
-
-                <TextView
-                    style="@style/FeatureTitle"
-                    android:text="Render scale" />
-
-                <TextView
-                    style="@style/FeatureCaption"
-                    android:text="50% – 100%" />
-            </LinearLayout>
-        </LinearLayout>
-
-        <LinearLayout
+            android:id="@+id/playVersion"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/_10sdp"
-            android:baselineAligned="false"
-            android:orientation="horizontal">
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:background="@drawable/card_dark"
-                android:orientation="vertical"
-                android:padding="@dimen/_12sdp">
-
-                <ImageView
-                    android:layout_width="@dimen/_28sdp"
-                    android:layout_height="@dimen/_28sdp"
-                    android:background="@drawable/icon_tile_purple"
-                    android:contentDescription="@string/todo"
-                    android:padding="@dimen/_6sdp"
-                    android:src="@drawable/ic_voice"
-                    app:tint="@color/colorPrimary" />
-
-                <TextView
-                    style="@style/FeatureTitle"
-                    android:text="@string/voice_chat" />
-
-                <TextView
-                    style="@style/FeatureCaption"
-                    android:text="Talk with friends" />
-            </LinearLayout>
-
-            <Space
-                android:layout_width="@dimen/_10sdp"
-                android:layout_height="1dp" />
-
-            <LinearLayout
-                android:id="@+id/changelogCard"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:background="@drawable/card_dark"
-                android:clickable="true"
-                android:focusable="true"
-                android:foreground="?attr/selectableItemBackground"
-                android:orientation="vertical"
-                android:padding="@dimen/_12sdp">
-
-                <ImageView
-                    android:id="@+id/icon_changelogs"
-                    android:layout_width="@dimen/_28sdp"
-                    android:layout_height="@dimen/_28sdp"
-                    android:background="@drawable/icon_tile_purple"
-                    android:contentDescription="@string/changes"
-                    android:padding="@dimen/_6sdp"
-                    android:src="@drawable/ic_changelogs"
-                    app:tint="@color/colorPrimary" />
-
-                <TextView
-                    style="@style/FeatureTitle"
-                    android:text="What's new" />
-
-                <TextView
-                    style="@style/FeatureCaption"
-                    android:text="Changelog &amp; updates" />
-            </LinearLayout>
-        </LinearLayout>
+            android:fontFamily="@font/montserrat"
+            android:gravity="center"
+            android:text="@string/version_label"
+            android:textColor="#9A93B8"
+            android:textSize="@dimen/_9ssp" />
 
         <!-- ============ COMMUNITY ============ -->
         <TextView
@@ -263,10 +139,58 @@
             android:text="COMMUNITY" />
 
         <LinearLayout
+            android:id="@+id/changelogCard"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/card_dark_flat"
+            android:clickable="true"
+            android:focusable="true"
+            android:foreground="?attr/selectableItemBackground"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:padding="@dimen/_14sdp">
+
+            <ImageView
+                android:id="@+id/icon_changelogs"
+                android:layout_width="@dimen/_34sdp"
+                android:layout_height="@dimen/_34sdp"
+                android:background="@drawable/icon_tile_purple"
+                android:contentDescription="@string/changes"
+                android:padding="@dimen/_7sdp"
+                android:src="@drawable/ic_changelogs"
+                app:tint="@color/colorPrimary" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/_12sdp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    style="@style/FeatureTitle"
+                    android:layout_marginTop="0dp"
+                    android:text="What's new" />
+
+                <TextView
+                    style="@style/FeatureCaption"
+                    android:text="Changelog &amp; updates" />
+            </LinearLayout>
+
+            <ImageView
+                android:layout_width="@dimen/_18sdp"
+                android:layout_height="@dimen/_18sdp"
+                android:contentDescription="@string/changes"
+                android:src="@drawable/ic_darrow"
+                app:tint="@color/colorPrimary" />
+        </LinearLayout>
+
+        <LinearLayout
             android:id="@+id/discordCard"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="@drawable/card_dark"
+            android:layout_marginTop="@dimen/_10sdp"
+            android:background="@drawable/card_dark_flat"
             android:clickable="true"
             android:focusable="true"
             android:foreground="?attr/selectableItemBackground"
@@ -293,6 +217,7 @@
 
                 <TextView
                     style="@style/FeatureTitle"
+                    android:layout_marginTop="0dp"
                     android:text="Join our Discord" />
 
                 <TextView

@@ -19,6 +19,7 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.app.AppCompatDelegate;
 import androidx.core.content.ContextCompat;
+import androidx.fragment.app.FragmentTransaction;
 
 import com.applovin.mediation.MaxAd;
 import com.applovin.mediation.MaxAdListener;
@@ -34,15 +35,26 @@ import ro.alynsampmobile.launcher.ui.dialog.RateUsDialog;
 import ro.alynsampmobile.launcher.ui.fragment.InformationPageFragment;
 import ro.alynsampmobile.launcher.ui.fragment.ServersPageFragment;
 import ro.alynsampmobile.launcher.ui.fragment.SettingsPageFragment;
-import ro.alynsampmobile.launcher.ui.fragment.SupportPageFragment;
 import ro.alynsampmobile.launcher.utils.Utils;
 
 @Obfuscate
 public class MainActivity extends AppCompatActivity implements MaxAdListener, MaxAdViewAdListener {
+    private static final int TAB_HOME = 1;
+    private static final int TAB_PLAY = 2;
+    private static final int TAB_SETTINGS = 3;
+
     private MaxInterstitialAd interstitialAd = null;
 
     private int retryAttempt;
-    private int selectedTab = 1;
+    private int selectedTab = TAB_HOME;
+
+    private InformationPageFragment homeFragment;
+    private ServersPageFragment serversFragment;
+    private SettingsPageFragment settingsFragment;
+
+    private LinearLayout homeLayout, playLayout, settingsLayout;
+    private ImageView homeImage, playImage, settingsImage;
+    private TextView homeTxt, playTxt, settingsTxt;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -66,20 +78,17 @@ public class MainActivity extends AppCompatActivity implements MaxAdListener, Ma
         //     createInterstitialAd();
         // }
 
-        final LinearLayout homeLayout = findViewById(R.id.homeLayout);
-        final LinearLayout playLayout = findViewById(R.id.playLayout);
-        final LinearLayout settingsLayout = findViewById(R.id.settingsLayout);
-        final LinearLayout supportLayout = findViewById(R.id.supportLayout);
+        homeLayout = findViewById(R.id.homeLayout);
+        playLayout = findViewById(R.id.playLayout);
+        settingsLayout = findViewById(R.id.settingsLayout);
 
-        final ImageView homeImage = findViewById(R.id.homeImage);
-        final ImageView playImage = findViewById(R.id.playImage);
-        final ImageView settingsImage = findViewById(R.id.settingsImage);
-        final ImageView supportImage = findViewById(R.id.supportImage);
+        homeImage = findViewById(R.id.homeImage);
+        playImage = findViewById(R.id.playImage);
+        settingsImage = findViewById(R.id.settingsImage);
 
-        final TextView homeTxt = findViewById(R.id.homeTxt);
-        final TextView playTxt = findViewById(R.id.playTxt);
-        final TextView settingsTxt = findViewById(R.id.settingsTxt);
-        final TextView supportTxt = findViewById(R.id.supportTxt);
+        homeTxt = findViewById(R.id.homeTxt);
+        playTxt = findViewById(R.id.playTxt);
+        settingsTxt = findViewById(R.id.settingsTxt);
 
         if (Utils.isTester(this)) {
             new AlertDialog.Builder(this).setTitle("Tester")
@@ -87,10 +96,20 @@ public class MainActivity extends AppCompatActivity implements MaxAdListener, Ma
                     .setPositiveButton("Ok", null).setCancelable(false).show();
         }
 
-        // set home fragment by default
+        // All fragments are created once and kept attached. Switching tabs
+        // only shows/hides them, so heavy layouts are never re-inflated and
+        // the server list is not re-queried on every tab change.
+        homeFragment = new InformationPageFragment();
+        serversFragment = new ServersPageFragment();
+        settingsFragment = new SettingsPageFragment();
+
         getSupportFragmentManager().beginTransaction()
                 .setReorderingAllowed(true)
-                .replace(R.id.fragmentContainer, InformationPageFragment.class, null)
+                .add(R.id.fragmentContainer, homeFragment)
+                .add(R.id.fragmentContainer, serversFragment)
+                .add(R.id.fragmentContainer, settingsFragment)
+                .hide(serversFragment)
+                .hide(settingsFragment)
                 .commit();
 
         // show rating dialog
@@ -106,168 +125,61 @@ public class MainActivity extends AppCompatActivity implements MaxAdListener, Ma
             rateUsDialog.show();
         }
 
-        homeLayout.setOnClickListener(v -> {
-            // check if home is already selected or not.
-            if (selectedTab != 1) {
-                // set home fragment
-                getSupportFragmentManager().beginTransaction()
-                        .setReorderingAllowed(true)
-                        .replace(R.id.fragmentContainer, InformationPageFragment.class, null)
-                        .commit();
+        homeLayout.setOnClickListener(v -> selectTab(TAB_HOME));
+        playLayout.setOnClickListener(v -> selectTab(TAB_PLAY));
+        settingsLayout.setOnClickListener(v -> selectTab(TAB_SETTINGS));
+    }
 
-                // unselect other tabs expect home tab
-                playTxt.setVisibility(View.GONE);
-                settingsTxt.setVisibility(View.GONE);
-                supportTxt.setVisibility(View.GONE);
+    private void selectTab(int tab) {
+        if (tab == selectedTab) {
+            return;
+        }
+        selectedTab = tab;
 
-                playImage.setImageResource(R.drawable.play_icon);
-                settingsImage.setImageResource(R.drawable.settings_icon);
-                supportImage.setImageResource(R.drawable.support_icon);
+        FragmentTransaction transaction = getSupportFragmentManager().beginTransaction();
+        transaction.setReorderingAllowed(true);
+        transaction.hide(homeFragment);
+        transaction.hide(serversFragment);
+        transaction.hide(settingsFragment);
 
-                playLayout.setBackgroundColor(ContextCompat.getColor(MainActivity.this, android.R.color.transparent));
-                settingsLayout.setBackgroundColor(ContextCompat.getColor(MainActivity.this, android.R.color.transparent));
-                supportLayout.setBackgroundColor(ContextCompat.getColor(MainActivity.this, android.R.color.transparent));
+        if (tab == TAB_HOME) {
+            transaction.show(homeFragment);
+        } else if (tab == TAB_PLAY) {
+            transaction.show(serversFragment);
+        } else {
+            transaction.show(settingsFragment);
+        }
+        transaction.commit();
 
-                // select home tab
-                homeTxt.setVisibility(View.VISIBLE);
-                homeImage.setImageResource(R.drawable.home_selected_icon);
-                homeLayout.setBackgroundResource(R.drawable.round_back_navbg);
+        homeTxt.setVisibility(tab == TAB_HOME ? View.VISIBLE : View.GONE);
+        playTxt.setVisibility(tab == TAB_PLAY ? View.VISIBLE : View.GONE);
+        settingsTxt.setVisibility(tab == TAB_SETTINGS ? View.VISIBLE : View.GONE);
 
-                // create animation
-                ScaleAnimation scaleAnimation = new ScaleAnimation(0.8f, 1.0f, 1f, 1f, Animation.RELATIVE_TO_SELF, 0.0f, Animation.RELATIVE_TO_SELF, 0.0f);
-                scaleAnimation.setDuration(200);
-                scaleAnimation.setFillAfter(true);
-                homeLayout.startAnimation(scaleAnimation);
+        homeImage.setImageResource(tab == TAB_HOME ? R.drawable.home_selected_icon : R.drawable.home_icon);
+        playImage.setImageResource(tab == TAB_PLAY ? R.drawable.play_selected_icon : R.drawable.play_icon);
+        settingsImage.setImageResource(tab == TAB_SETTINGS ? R.drawable.settings_selected_icon : R.drawable.settings_icon);
 
-                // set 1st tab as selected tab
-                selectedTab = 1;
-            }
-        });
+        homeLayout.setBackgroundResource(tab == TAB_HOME ? R.drawable.round_back_navbg : android.R.color.transparent);
+        playLayout.setBackgroundResource(tab == TAB_PLAY ? R.drawable.round_back_navbg : android.R.color.transparent);
+        settingsLayout.setBackgroundResource(tab == TAB_SETTINGS ? R.drawable.round_back_navbg : android.R.color.transparent);
 
-        playLayout.setOnClickListener(v -> {
-            // check if play tab is already selected or not.
-            if (selectedTab != 2) {
-                // set play fragment
-                getSupportFragmentManager().beginTransaction()
-                        .setReorderingAllowed(true)
-                        .replace(R.id.fragmentContainer, ServersPageFragment.class, null)
-                        .commit();
+        LinearLayout selected = tab == TAB_HOME ? homeLayout : tab == TAB_PLAY ? playLayout : settingsLayout;
+        ScaleAnimation scaleAnimation = new ScaleAnimation(0.8f, 1.0f, 1f, 1f, Animation.RELATIVE_TO_SELF, tab == TAB_HOME ? 0.0f : 1.0f, Animation.RELATIVE_TO_SELF, 0.0f);
+        scaleAnimation.setDuration(150);
+        scaleAnimation.setFillAfter(true);
+        selected.startAnimation(scaleAnimation);
+    }
 
-                // unselect other tabs expect play tab
-                homeTxt.setVisibility(View.GONE);
-                settingsTxt.setVisibility(View.GONE);
-                supportTxt.setVisibility(View.GONE);
+    /**
+     * "Play now" on the Home page: open the Play tab and immediately show the
+     * connect dialog of the first server (RawSide), exactly like tapping it.
+     */
+    public void openPlayAndFirstServer() {
+        selectTab(TAB_PLAY);
 
-                homeImage.setImageResource(R.drawable.home_icon);
-                settingsImage.setImageResource(R.drawable.settings_icon);
-                supportImage.setImageResource(R.drawable.support_icon);
-
-                homeLayout.setBackgroundColor(ContextCompat.getColor(MainActivity.this, android.R.color.transparent));
-                settingsLayout.setBackgroundColor(ContextCompat.getColor(MainActivity.this, android.R.color.transparent));
-                supportLayout.setBackgroundColor(ContextCompat.getColor(MainActivity.this, android.R.color.transparent));
-
-                // select home tab
-                playTxt.setVisibility(View.VISIBLE);
-                playImage.setImageResource(R.drawable.play_selected_icon);
-                playLayout.setBackgroundResource(R.drawable.round_back_navbg);
-
-                // create animation
-                ScaleAnimation scaleAnimation = new ScaleAnimation(0.8f, 1.0f, 1f, 1f, Animation.RELATIVE_TO_SELF, 1.0f, Animation.RELATIVE_TO_SELF, 0.0f);
-                scaleAnimation.setDuration(200);
-                scaleAnimation.setFillAfter(true);
-                playLayout.startAnimation(scaleAnimation);
-
-                // set 2nd tab as selected tab
-                selectedTab = 2;
-
-            }
-        });
-
-        settingsLayout.setOnClickListener(v -> {
-            // check if settings tab is already selected or not.
-            if (selectedTab != 3) {
-                // set settings fragment
-                getSupportFragmentManager().beginTransaction()
-                        .setReorderingAllowed(true)
-                        .replace(R.id.fragmentContainer, SettingsPageFragment.class, null)
-                        .commit();
-
-                // unselect other tabs expect settings tab
-                homeTxt.setVisibility(View.GONE);
-                playTxt.setVisibility(View.GONE);
-                supportTxt.setVisibility(View.GONE);
-
-                homeImage.setImageResource(R.drawable.home_icon);
-                playImage.setImageResource(R.drawable.play_icon);
-                supportImage.setImageResource(R.drawable.support_icon);
-
-                homeLayout.setBackgroundColor(ContextCompat.getColor(MainActivity.this, android.R.color.transparent));
-                playLayout.setBackgroundColor(ContextCompat.getColor(MainActivity.this, android.R.color.transparent));
-                supportLayout.setBackgroundColor(ContextCompat.getColor(MainActivity.this, android.R.color.transparent));
-
-                // select home tab
-                settingsTxt.setVisibility(View.VISIBLE);
-                settingsImage.setImageResource(R.drawable.settings_selected_icon);
-                settingsLayout.setBackgroundResource(R.drawable.round_back_navbg);
-
-                // create animation
-                ScaleAnimation scaleAnimation = new ScaleAnimation(0.8f, 1.0f, 1f, 1f, Animation.RELATIVE_TO_SELF, 1.0f, Animation.RELATIVE_TO_SELF, 0.0f);
-                scaleAnimation.setDuration(200);
-                scaleAnimation.setFillAfter(true);
-                settingsLayout.startAnimation(scaleAnimation);
-
-                // set 3rd tab as selected tab
-                selectedTab = 3;
-
-                /*try {
-                    if (interstitialAd.isReady()) {
-                        interstitialAd.showAd();
-                    } else {
-                        Log.e("interstitialAd", "interstitialAd not ready!");
-                    }
-                } catch (Exception e) {
-                    Log.e("MainActivity", "Error showing interstitialAd: " + e.getMessage());
-                }*/
-            }
-        });
-
-        supportLayout.setOnClickListener(v -> {
-            // check if support tab is already selected or not.
-            if (selectedTab != 4) {
-                // set support fragment
-                getSupportFragmentManager().beginTransaction()
-                        .setReorderingAllowed(true)
-                        .replace(R.id.fragmentContainer, SupportPageFragment.class, null)
-                        .commit();
-
-                // unselect other tabs expect support tab
-                homeTxt.setVisibility(View.GONE);
-                playTxt.setVisibility(View.GONE);
-                settingsTxt.setVisibility(View.GONE);
-
-                homeImage.setImageResource(R.drawable.home_icon);
-                playImage.setImageResource(R.drawable.play_icon);
-                settingsImage.setImageResource(R.drawable.settings_icon);
-
-                homeLayout.setBackgroundColor(ContextCompat.getColor(MainActivity.this, android.R.color.transparent));
-                playLayout.setBackgroundColor(ContextCompat.getColor(MainActivity.this, android.R.color.transparent));
-                settingsLayout.setBackgroundColor(ContextCompat.getColor(MainActivity.this, android.R.color.transparent));
-
-                // select home tab
-                supportTxt.setVisibility(View.VISIBLE);
-                supportImage.setImageResource(R.drawable.support_selected_icon);
-                supportLayout.setBackgroundResource(R.drawable.round_back_navbg);
-
-                // create animation
-                ScaleAnimation scaleAnimation = new ScaleAnimation(0.8f, 1.0f, 1f, 1f, Animation.RELATIVE_TO_SELF, 1.0f, Animation.RELATIVE_TO_SELF, 0.0f);
-                scaleAnimation.setDuration(200);
-                scaleAnimation.setFillAfter(true);
-                supportLayout.startAnimation(scaleAnimation);
-
-                // set 4th tab as selected tab
-                selectedTab = 4;
-            }
-        });
+        if (serversFragment != null) {
+            serversFragment.openFirstServer();
+        }
     }
 
     void createInterstitialAd() {
@@ -281,7 +193,7 @@ public class MainActivity extends AppCompatActivity implements MaxAdListener, Ma
     // MAX Ad Listener
     @Override
     public void onAdLoaded(final MaxAd maxAd) {
-        // Interstitial ad is ready to be shown. interstitialAd.isReady() will now return 'true'
+        // Interstitial ad is ready to be shown. interstitialAd.isReady() will now be 'true'
 
         // Reset retry attempt
         retryAttempt = 0;
