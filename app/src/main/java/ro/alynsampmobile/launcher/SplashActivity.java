@@ -325,7 +325,7 @@ public class SplashActivity extends AppCompatActivity implements GLSurfaceView.R
                                         intent.putExtra("mode", UpdateActivity.UpdateMode.GameUpdate.name());
                                         startActivity(intent);
                                         finish();*/
-                                        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(Utils.web));
+                                        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(Utils.discord));
                                         startActivity(intent);
                                     }).setCancelable(false).show();
                         } catch (Exception e) {

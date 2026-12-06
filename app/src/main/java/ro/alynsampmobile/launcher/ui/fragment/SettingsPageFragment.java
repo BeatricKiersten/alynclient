@@ -12,12 +12,9 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
 import android.widget.CompoundButton;
-import android.widget.LinearLayout;
-import android.widget.RelativeLayout;
 import android.widget.Switch;
+import android.widget.TextView;
 
-import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
 import androidx.fragment.app.Fragment;
 
@@ -40,24 +37,25 @@ public class SettingsPageFragment extends Fragment {
     private static final String[] RENDER_SCALE_LABELS = {
             "Very low (50%)", "Performance (66%)", "Balanced (75%)", "High (85%)", "Native (100%)"
     };
-    private static final int[] GRAPHICS_MODE_VALUES = {0, 1, 2};
+
+    // Order shown in the dropdown: Potato, Full, Max.
+    // Values: 0 = Full, 1 = Potato, 2 = Max.
+    private static final int[] GRAPHICS_MODE_VALUES = {1, 0, 2};
     private static final String[] GRAPHICS_MODE_LABELS = {
-            "Full", "Potato (max FPS)", "Max (2x distance)"
+            "Potato (max FPS)", "Full", "Max"
     };
+
     private static final int[] FPS_LIMIT_VALUES = {30, 45, 60, 90, 120};
     private static final String[] FPS_LIMIT_LABELS = {
             "30 FPS", "45 FPS", "60 FPS", "90 FPS", "120 FPS"
     };
 
-    private MaterialAutoCompleteTextView samp_version, game_version, render_scale, graphics_mode, fps_limit;
-    private Switch voice, timestamp, fullscreen, displayfps, systemkeyboard, cleo, aml, monet, modloader, modify_files;
+    private MaterialAutoCompleteTextView samp_version, render_scale, graphics_mode, fps_limit;
+    private Switch voice, timestamp, fullscreen, displayfps, systemkeyboard, modify_files;
     private MaterialButton data_full, data_lite, restore_button;
     private MaterialButton chat_minus, chat_strings, chat_plus;
     private TextInputEditText chatposx, chatposy, chatsizex, chatsizey, fontsize;
     private SharedPreferences settings_prefs;
-
-    private LinearLayout mods_layout;
-    private RelativeLayout game_version_layout;
 
     public SettingsPageFragment() {
         // Required empty public constructor
@@ -75,105 +73,16 @@ public class SettingsPageFragment extends Fragment {
         return view;
     }
 
-    @Override
-    public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
-        super.onViewCreated(view, savedInstanceState);
-
-        view.findViewById(R.id.sampIcon).setOnClickListener(v ->
-                showOptionInfo("SA-MP Version", "Select whichever SA-MP version you prefer from the dropdown."));
-
-        view.findViewById(R.id.gameIcon).setOnClickListener(v ->
-                showOptionInfo("Game Version", "Choose whether to use the old version of the Game or thew Newest, old version supports x32 bit devices Only, and the newest supports x32 and x64 bit devices."));
-
-        view.findViewById(R.id.systemkeyboardIcon).setOnClickListener(v ->
-                showOptionInfo("System Keyboard", "Enable or disable the system keyboard for input."));
-
-        view.findViewById(R.id.displayfpsIcon).setOnClickListener(v ->
-                showOptionInfo("Display FPS", "Display in-game FPS and Memory information."));
-
-        view.findViewById(R.id.renderscaleIcon).setOnClickListener(v ->
-                showOptionInfo("Render Scale",
-                        "Resolution used to render the game. Lower values give a large FPS boost on weak GPUs "
-                                + "(Helio P35, PowerVR GE8320, ...) at the cost of a softer image, including "
-                                + "the HUD and chat. Changes apply the next time you join a server."));
-
-        view.findViewById(R.id.graphicsmodeIcon).setOnClickListener(v ->
-                showOptionInfo("Graphics Mode",
-                        "Full keeps all game effects and leaves the draw distance to the game's own video "
-                                + "settings, so you can change it freely in-game. Potato disables heavy effects "
-                                + "(heat haze, radiosity, particles, reflections, shadows, clouds, coronas) and uses "
-                                + "aggressive object culling with a much shorter draw distance for maximum FPS. "
-                                + "Max doubles the draw distance selected in the game's video settings and keeps "
-                                + "vehicles and peds near the player in higher detail; it is the heaviest option, so "
-                                + "use it with a fast device. Changes apply the next time you join a server."));
-
-        view.findViewById(R.id.fpslimitIcon).setOnClickListener(v ->
-                showOptionInfo("FPS Limit",
-                        "Caps the game frame rate. Lower values save battery and heat; higher values can feel "
-                                + "smoother but the device will only reach what its CPU/GPU can handle. Changes apply "
-                                + "the next time you launch the game."));
-
-        view.findViewById(R.id.fullscreenmodeIcon).setOnClickListener(v ->
-                showOptionInfo("Fullscreen Mode", "Force the app to be in full screen."));
-
-        view.findViewById(R.id.voicechatIcon).setOnClickListener(v ->
-                showOptionInfo("Voice Chat", "Toggle voice chat support for in-game communication."));
-
-        view.findViewById(R.id.chattimestampIcon).setOnClickListener(v ->
-                showOptionInfo("Chat Timestamp", "Enable timestamps for chat messages."));
-
-        view.findViewById(R.id.modifygamefilesIcon).setOnClickListener(v ->
-                showOptionInfo("Modify Game Files", "Allow modifications to game files, make sure to backup the official data somewhere if you faced any issues."));
-
-        view.findViewById(R.id.cleoIcon).setOnClickListener(v ->
-                showOptionInfo("CLEO Scripts", "Enable CLEO scripts, allows you to inject CLEO scripts in-game."));
-
-        view.findViewById(R.id.amlIcon).setOnClickListener(v ->
-                showOptionInfo("AML Scripts", "Enable AML scripts, allows you to inject AML scripts in-game."));
-
-        view.findViewById(R.id.monetloaderIcon).setOnClickListener(v ->
-                showOptionInfo("Monetloader Scripts", "Enable Monetloader scripts, allows you to inject LUA scripts in-game."));
-
-        view.findViewById(R.id.modloaderIcon).setOnClickListener(v ->
-                showOptionInfo("Mod Loader", "Enable Modloader, allows you to load custom game textures without modifying the official data files."));
-
-        view.findViewById(R.id.gamefilestypeIcon).setOnClickListener(v ->
-                showOptionInfo("Game Files Type", "Choose between full or lite game files."));
-
-        view.findViewById(R.id.fontsizeIcon).setOnClickListener(v ->
-                showOptionInfo("Font Size", "Adjust the in-game font size for better readability."));
-
-        view.findViewById(R.id.chatstringsIcon).setOnClickListener(v ->
-                showOptionInfo("Chat Strings", "Set the number of chat lines displayed."));
-
-        view.findViewById(R.id.chatposIcon).setOnClickListener(v ->
-                showOptionInfo("Chat Position", "Modify the position of the chat window."));
-
-        view.findViewById(R.id.chatsizeIcon).setOnClickListener(v ->
-                showOptionInfo("Chat Size", "Change the size of the chat window."));
-
-        view.findViewById(R.id.resetIcon).setOnClickListener(v ->
-                showOptionInfo("Reset Settings", "Restore all settings to default values."));
-    }
-
-
     private void initViews(View view) {
         samp_version = view.findViewById(R.id.samp_version);
-        game_version = view.findViewById(R.id.game_version);
         render_scale = view.findViewById(R.id.render_scale);
         graphics_mode = view.findViewById(R.id.graphics_mode);
         fps_limit = view.findViewById(R.id.fps_limit);
-        game_version_layout = view.findViewById(R.id.game_version_layout);
         voice = view.findViewById(R.id.voice_switch);
         timestamp = view.findViewById(R.id.timestamp_switch);
         fullscreen = view.findViewById(R.id.fullscreen_switch);
         displayfps = view.findViewById(R.id.displayfps_switch);
         systemkeyboard = view.findViewById(R.id.systemkeyboard_switch);
-        mods_layout = view.findViewById(R.id.mods_layout);
-        cleo = view.findViewById(R.id.cleo_switch);
-        aml = view.findViewById(R.id.aml_switch);
-        monet = view.findViewById(R.id.monet_switch);
-        modloader = view.findViewById(R.id.modloader_switch);
         modify_files = view.findViewById(R.id.modify_switch);
         data_full = view.findViewById(R.id.data_full);
         data_lite = view.findViewById(R.id.data_lite);
@@ -185,8 +94,12 @@ public class SettingsPageFragment extends Fragment {
         chatposy = view.findViewById(R.id.chatposy);
         chatsizex = view.findViewById(R.id.chatsizex);
         chatsizey = view.findViewById(R.id.chatsizey);
-
         fontsize = view.findViewById(R.id.fontsize);
+
+        TextView copyright = view.findViewById(R.id.copyright_text);
+        if (copyright != null) {
+            copyright.setText(Utils.copyright);
+        }
     }
 
     private void setupListeners() {
@@ -208,16 +121,9 @@ public class SettingsPageFragment extends Fragment {
         fps_limit.setAdapter(fpsLimitAdapter);
         fps_limit.setOnItemClickListener((adapterView, v, i, l) -> savePreference("fps_limit", FPS_LIMIT_VALUES[i]));
 
-        /*String[] gameItems = {"New", "Old"};
-        ArrayAdapter<String> selectGameAdapter = new ArrayAdapter<>(requireContext(), R.layout.layout_setting_version, gameItems);
-        game_version.setAdapter(selectGameAdapter);
-        game_version.setText(gameItems[settings_prefs.getInt("game_version", 0)], false);
-        game_version.setOnItemClickListener((adapterView, v, i, l) -> {
-            savePreference("game_version", i);
-            setWidgetsForSettings();
-        });*/
+        // The launcher only ships the new game version; keep the preference
+        // pinned so settings.json always describes it correctly.
         savePreference("game_version", 0);
-        game_version_layout.setVisibility(View.GONE);
 
         setupSwitchListeners();
         setupDataButtons();
@@ -233,10 +139,6 @@ public class SettingsPageFragment extends Fragment {
         switchMap.put(fullscreen, "fullscreen");
         switchMap.put(displayfps, "display_fps");
         switchMap.put(voice, "voice_chat");
-        switchMap.put(cleo, "cleo_scripts");
-        switchMap.put(aml, "aml_scripts");
-        switchMap.put(monet, "monet_scripts");
-        switchMap.put(modloader, "modloader");
 
         for (Map.Entry<CompoundButton, String> entry : switchMap.entrySet()) {
             setupSwitch(entry.getKey(), entry.getValue());
@@ -336,7 +238,17 @@ public class SettingsPageFragment extends Fragment {
             @Override
             public void onTextChanged(CharSequence s, int start, int before, int count) {
                 String text = s.toString();
-                T value = parser.apply(text);
+                if (text.isEmpty()) {
+                    return;
+                }
+
+                T value;
+                try {
+                    value = parser.apply(text);
+                } catch (NumberFormatException e) {
+                    return;
+                }
+
                 if (value instanceof Integer) savePreference(key, value);
                 if (value instanceof Float) savePreference(key, value);
             }
@@ -354,17 +266,7 @@ public class SettingsPageFragment extends Fragment {
         switchMap.put(fullscreen, "fullscreen");
         switchMap.put(displayfps, "display_fps");
         switchMap.put(voice, "voice_chat");
-        switchMap.put(cleo, "cleo_scripts");
-        switchMap.put(aml, "aml_scripts");
-        switchMap.put(monet, "monet_scripts");
-        switchMap.put(modloader, "modloader");
         switchMap.put(modify_files, "modify_files");
-
-        if (settings_prefs.getInt("game_version", 0) == 0) {
-            mods_layout.setVisibility(View.GONE);
-        } else {
-            mods_layout.setVisibility(View.VISIBLE);
-        }
 
         for (Map.Entry<CompoundButton, String> entry : switchMap.entrySet()) {
             entry.getKey().setChecked(settings_prefs.getBoolean(entry.getValue(), false));
@@ -411,7 +313,7 @@ public class SettingsPageFragment extends Fragment {
             }
         }
 
-        return GRAPHICS_MODE_LABELS[0];
+        return graphicsModeLabel(0);
     }
 
     private String fpsLimitLabel(int fps) {
@@ -448,13 +350,5 @@ public class SettingsPageFragment extends Fragment {
                 .setPositiveButton("OK", positiveListener)
                 .setNegativeButton("Cancel", negativeListener)
                 .show();
-    }
-
-    private void showOptionInfo(String title, String message) {
-        AlertDialog.Builder builder = new AlertDialog.Builder(requireContext());
-        builder.setTitle(title);
-        builder.setMessage(message);
-        builder.setPositiveButton("OK", (dialog, which) -> dialog.dismiss());
-        builder.show();
     }
 }

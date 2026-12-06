@@ -1,163 +1,90 @@
 <?xml version="1.0" encoding="utf-8"?>
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/settings">
+    android:background="@color/settings"
+    android:orientation="vertical">
 
-    <RelativeLayout
+    <!-- ============ HEADER ============ -->
+    <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="@dimen/_60sdp"
-        android:background="@color/settings"
-        android:elevation="@dimen/_4sdp"
-        android:padding="@dimen/_10sdp">
+        android:layout_height="wrap_content"
+        android:background="@drawable/gradient_header"
+        android:elevation="@dimen/_3sdp"
+        android:orientation="vertical"
+        android:paddingHorizontal="@dimen/_16sdp"
+        android:paddingTop="@dimen/_16sdp"
+        android:paddingBottom="@dimen/_14sdp">
 
         <TextView
             android:id="@+id/Settings"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_centerInParent="true"
-            android:layout_marginTop="@dimen/_20sdp"
+            android:fontFamily="@font/montserrat_bold"
             android:text="@string/settings"
-            android:textColor="#FFFFFF"
-            android:textSize="@dimen/_15ssp"
+            android:textColor="@color/white"
+            android:textSize="@dimen/_19ssp"
             android:textStyle="bold" />
 
-        <View
-            android:layout_width="@dimen/_100sdp"
-            android:layout_height="@dimen/_1sdp"
-            android:layout_below="@id/Settings"
-            android:layout_centerHorizontal="true"
-            android:layout_marginTop="@dimen/_10sdp"
-            android:background="@color/white" />
-    </RelativeLayout>
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/_2sdp"
+            android:fontFamily="@font/montserrat"
+            android:text="@string/settings_subtitle"
+            android:textColor="#E6DEFF"
+            android:textSize="@dimen/_10ssp" />
+    </LinearLayout>
 
     <ScrollView
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_height="0dp"
+        android:layout_weight="1"
         android:fillViewport="true">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/_60sdp"
             android:orientation="vertical"
             android:paddingBottom="@dimen/_50sdp">
+
+            <!-- ==================== GAME ==================== -->
+            <TextView
+                style="@style/SettingsSection"
+                android:text="@string/section_game" />
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="@dimen/_15sdp"
-                android:layout_marginTop="@dimen/_30sdp"
+                android:layout_marginTop="@dimen/_6sdp"
                 android:layout_marginEnd="@dimen/_15sdp"
                 android:background="@drawable/round_back_whiite10_20"
                 android:orientation="vertical"
                 android:padding="@dimen/_10sdp">
 
-                <!-- SA-MP Version Settings -->
+                <!-- SA-MP Version -->
                 <RelativeLayout
                     android:id="@+id/samp_version_layout"
                     android:layout_width="match_parent"
                     android:layout_height="@dimen/_50sdp"
                     android:paddingVertical="@dimen/_10sdp">
 
-                    <ImageView
-                        android:id="@+id/sampIcon"
-                        android:layout_width="@dimen/_30sdp"
-                        android:layout_height="@dimen/_30sdp"
-                        android:layout_alignParentStart="true"
-                        android:layout_centerVertical="true"
-                        android:background="@drawable/round_back_security"
-                        android:contentDescription="@string/todo"
-                        android:padding="@dimen/_10sdp"
-                        android:src="@drawable/security_icon" />
-
                     <TextView
                         android:id="@+id/samp_version_text"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_centerVertical="true"
-                        android:layout_marginStart="@dimen/_15sdp"
-                        android:layout_toEndOf="@id/sampIcon"
-                        android:text="@string/sa_mp_version"
-                        android:textColor="#FFFFFF"
-                        android:textStyle="bold" />
+                        style="@style/SettingsLabel"
+                        android:text="@string/sa_mp_version" />
 
                     <com.google.android.material.textfield.TextInputLayout
                         android:id="@+id/samp_version_selector"
-                        style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
-                        android:layout_width="wrap_content"
-                        android:layout_height="match_parent"
-                        android:layout_alignParentEnd="true"
-                        android:layout_centerVertical="true"
-                        android:hint="Select"
-                        app:boxBackgroundMode="outline"
-                        app:boxCornerRadiusBottomEnd="@dimen/_5sdp"
-                        app:boxCornerRadiusTopEnd="@dimen/_5sdp"
-                        app:boxStrokeColor="@color/white">
+                        style="@style/SettingsDropdown"
+                        android:hint="@string/select">
 
                         <com.google.android.material.textfield.MaterialAutoCompleteTextView
                             android:id="@+id/samp_version"
-                            android:layout_width="wrap_content"
-                            android:layout_height="match_parent"
-                            android:inputType="none"
-                            android:padding="@dimen/_7sdp"
-                            android:textColor="@color/white"
-                            android:textSize="@dimen/_11ssp" />
-                    </com.google.android.material.textfield.TextInputLayout>
-                </RelativeLayout>
-
-                <!-- Game Version Settings -->
-                <RelativeLayout
-                    android:id="@+id/game_version_layout"
-                    android:layout_width="match_parent"
-                    android:layout_height="@dimen/_50sdp"
-                    android:paddingVertical="@dimen/_10sdp">
-
-                    <ImageView
-                        android:id="@+id/gameIcon"
-                        android:layout_width="@dimen/_30sdp"
-                        android:layout_height="@dimen/_30sdp"
-                        android:layout_alignParentStart="true"
-                        android:layout_centerVertical="true"
-                        android:background="@drawable/round_back_security"
-                        android:contentDescription="@string/todo"
-                        android:padding="@dimen/_10sdp"
-                        android:src="@drawable/security_icon" />
-
-                    <TextView
-                        android:id="@+id/game_version_text"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_centerVertical="true"
-                        android:layout_marginStart="@dimen/_15sdp"
-                        android:layout_toEndOf="@+id/gameIcon"
-                        android:text="@string/game_version"
-                        android:textColor="#FFFFFF"
-                        android:textStyle="bold" />
-
-                    <com.google.android.material.textfield.TextInputLayout
-                        android:id="@+id/game_version_selector"
-                        style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
-                        android:layout_width="wrap_content"
-                        android:layout_height="match_parent"
-                        android:layout_alignParentEnd="true"
-                        android:layout_centerVertical="true"
-                        android:hint="Select"
-                        app:boxBackgroundMode="outline"
-                        app:boxCornerRadiusBottomEnd="@dimen/_5sdp"
-                        app:boxCornerRadiusTopEnd="@dimen/_5sdp"
-                        app:boxStrokeColor="@color/white">
-
-                        <com.google.android.material.textfield.MaterialAutoCompleteTextView
-                            android:id="@+id/game_version"
-                            android:layout_width="wrap_content"
-                            android:layout_height="match_parent"
-                            android:inputType="none"
-                            android:padding="@dimen/_7sdp"
-                            android:textColor="@color/white"
-                            android:textSize="@dimen/_11ssp" />
+                            style="@style/SettingsDropdownText" />
                     </com.google.android.material.textfield.TextInputLayout>
                 </RelativeLayout>
 
@@ -167,38 +94,13 @@
                     android:layout_height="@dimen/_50sdp"
                     android:paddingVertical="@dimen/_10sdp">
 
-                    <ImageView
-                        android:id="@+id/systemkeyboardIcon"
-                        android:layout_width="@dimen/_30sdp"
-                        android:layout_height="@dimen/_30sdp"
-                        android:background="@drawable/round_back_security"
-                        android:padding="@dimen/_10sdp"
-                        android:src="@drawable/security_icon"
-                        tools:ignore="ContentDescription" />
-
                     <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_centerVertical="true"
-                        android:layout_marginStart="@dimen/_15sdp"
-                        android:layout_toEndOf="@+id/systemkeyboardIcon"
-                        android:text="@string/system_keyboard"
-                        android:textColor="#FFFFFF"
-                        android:textStyle="bold"
-                        tools:ignore="RelativeOverlap" />
+                        style="@style/SettingsLabel"
+                        android:text="@string/system_keyboard" />
 
                     <Switch
                         android:id="@+id/systemkeyboard_switch"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_alignParentEnd="true"
-                        android:layout_centerVertical="true"
-                        android:scaleX="1"
-                        android:scaleY="1.2"
-                        android:textSize="@dimen/_11sdp"
-                        android:thumb="@drawable/ic_thumb"
-                        android:track="@drawable/bg_track"
-                        tools:ignore="UseSwitchCompatOrMaterialXml,TouchTargetSizeCheck,DuplicateSpeakableTextCheck" />
+                        style="@style/SettingsSwitch" />
                 </RelativeLayout>
 
                 <!-- Display FPS -->
@@ -207,140 +109,54 @@
                     android:layout_height="@dimen/_50sdp"
                     android:paddingVertical="@dimen/_10sdp">
 
-                    <ImageView
-                        android:id="@+id/displayfpsIcon"
-                        android:layout_width="@dimen/_30sdp"
-                        android:layout_height="@dimen/_30sdp"
-                        android:background="@drawable/round_back_security"
-                        android:padding="@dimen/_10sdp"
-                        android:src="@drawable/security_icon"
-                        tools:ignore="ContentDescription" />
-
                     <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_centerVertical="true"
-                        android:layout_marginStart="@dimen/_15sdp"
-                        android:layout_toEndOf="@+id/displayfpsIcon"
-                        android:text="@string/display_fps"
-                        android:textColor="#FFFFFF"
-                        android:textStyle="bold"
-                        tools:ignore="RelativeOverlap" />
+                        style="@style/SettingsLabel"
+                        android:text="@string/display_fps" />
 
                     <Switch
                         android:id="@+id/displayfps_switch"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_alignParentEnd="true"
-                        android:layout_centerVertical="true"
-                        android:checked="false"
-                        android:scaleX="1"
-                        android:scaleY="1.2"
-                        android:textSize="@dimen/_11sdp"
-                        android:thumb="@drawable/ic_thumb"
-                        android:track="@drawable/bg_track"
-                        tools:ignore="UseSwitchCompatOrMaterialXml,TouchTargetSizeCheck" />
+                        style="@style/SettingsSwitch" />
                 </RelativeLayout>
 
-                <!-- Render Scale (3D resolution) -->
+                <!-- Render Scale -->
                 <RelativeLayout
                     android:layout_width="match_parent"
                     android:layout_height="@dimen/_50sdp"
                     android:paddingVertical="@dimen/_10sdp">
 
-                    <ImageView
-                        android:id="@+id/renderscaleIcon"
-                        android:layout_width="@dimen/_30sdp"
-                        android:layout_height="@dimen/_30sdp"
-                        android:layout_alignParentStart="true"
-                        android:layout_centerVertical="true"
-                        android:background="@drawable/round_back_security"
-                        android:contentDescription="@string/todo"
-                        android:padding="@dimen/_10sdp"
-                        android:src="@drawable/security_icon" />
-
                     <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_centerVertical="true"
-                        android:layout_marginStart="@dimen/_15sdp"
-                        android:layout_toEndOf="@+id/renderscaleIcon"
-                        android:text="@string/render_scale"
-                        android:textColor="#FFFFFF"
-                        android:textStyle="bold"
-                        tools:ignore="RelativeOverlap" />
+                        style="@style/SettingsLabel"
+                        android:text="@string/render_scale" />
 
                     <com.google.android.material.textfield.TextInputLayout
                         android:id="@+id/renderscale_selector"
-                        style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
-                        android:layout_width="wrap_content"
-                        android:layout_height="match_parent"
-                        android:layout_alignParentEnd="true"
-                        android:layout_centerVertical="true"
-                        android:hint="Select"
-                        app:boxBackgroundMode="outline"
-                        app:boxCornerRadiusBottomEnd="@dimen/_5sdp"
-                        app:boxCornerRadiusTopEnd="@dimen/_5sdp"
-                        app:boxStrokeColor="@color/white">
+                        style="@style/SettingsDropdown"
+                        android:hint="@string/select">
 
                         <com.google.android.material.textfield.MaterialAutoCompleteTextView
                             android:id="@+id/render_scale"
-                            android:layout_width="wrap_content"
-                            android:layout_height="match_parent"
-                            android:inputType="none"
-                            android:padding="@dimen/_7sdp"
-                            android:textColor="@color/white"
-                            android:textSize="@dimen/_11ssp" />
+                            style="@style/SettingsDropdownText" />
                     </com.google.android.material.textfield.TextInputLayout>
                 </RelativeLayout>
 
-                <!-- Graphics Mode (Full / Potato / Max) -->
+                <!-- Graphics Mode: Potato / Full / Max -->
                 <RelativeLayout
                     android:layout_width="match_parent"
                     android:layout_height="@dimen/_50sdp"
                     android:paddingVertical="@dimen/_10sdp">
 
-                    <ImageView
-                        android:id="@+id/graphicsmodeIcon"
-                        android:layout_width="@dimen/_30sdp"
-                        android:layout_height="@dimen/_30sdp"
-                        android:background="@drawable/round_back_security"
-                        android:contentDescription="@string/todo"
-                        android:padding="@dimen/_10sdp"
-                        android:src="@drawable/security_icon" />
-
                     <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_centerVertical="true"
-                        android:layout_marginStart="@dimen/_15sdp"
-                        android:layout_toEndOf="@+id/graphicsmodeIcon"
-                        android:text="@string/graphics_mode"
-                        android:textColor="#FFFFFF"
-                        android:textStyle="bold"
-                        tools:ignore="RelativeOverlap" />
+                        style="@style/SettingsLabel"
+                        android:text="@string/graphics_mode" />
 
                     <com.google.android.material.textfield.TextInputLayout
                         android:id="@+id/graphicsmode_selector"
-                        style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
-                        android:layout_width="wrap_content"
-                        android:layout_height="match_parent"
-                        android:layout_alignParentEnd="true"
-                        android:layout_centerVertical="true"
-                        android:hint="Select"
-                        app:boxBackgroundMode="outline"
-                        app:boxCornerRadiusBottomEnd="@dimen/_5sdp"
-                        app:boxCornerRadiusTopEnd="@dimen/_5sdp"
-                        app:boxStrokeColor="@color/white">
+                        style="@style/SettingsDropdown"
+                        android:hint="@string/select">
 
                         <com.google.android.material.textfield.MaterialAutoCompleteTextView
                             android:id="@+id/graphics_mode"
-                            android:layout_width="wrap_content"
-                            android:layout_height="match_parent"
-                            android:inputType="none"
-                            android:padding="@dimen/_7sdp"
-                            android:textColor="@color/white"
-                            android:textSize="@dimen/_11ssp" />
+                            style="@style/SettingsDropdownText" />
                     </com.google.android.material.textfield.TextInputLayout>
                 </RelativeLayout>
 
@@ -350,47 +166,18 @@
                     android:layout_height="@dimen/_50sdp"
                     android:paddingVertical="@dimen/_10sdp">
 
-                    <ImageView
-                        android:id="@+id/fpslimitIcon"
-                        android:layout_width="@dimen/_30sdp"
-                        android:layout_height="@dimen/_30sdp"
-                        android:background="@drawable/round_back_security"
-                        android:contentDescription="@string/todo"
-                        android:padding="@dimen/_10sdp"
-                        android:src="@drawable/security_icon" />
-
                     <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_centerVertical="true"
-                        android:layout_marginStart="@dimen/_15sdp"
-                        android:layout_toEndOf="@+id/fpslimitIcon"
-                        android:text="@string/fps_limit"
-                        android:textColor="#FFFFFF"
-                        android:textStyle="bold"
-                        tools:ignore="RelativeOverlap" />
+                        style="@style/SettingsLabel"
+                        android:text="@string/fps_limit" />
 
                     <com.google.android.material.textfield.TextInputLayout
                         android:id="@+id/fpslimit_selector"
-                        style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
-                        android:layout_width="wrap_content"
-                        android:layout_height="match_parent"
-                        android:layout_alignParentEnd="true"
-                        android:layout_centerVertical="true"
-                        android:hint="Select"
-                        app:boxBackgroundMode="outline"
-                        app:boxCornerRadiusBottomEnd="@dimen/_5sdp"
-                        app:boxCornerRadiusTopEnd="@dimen/_5sdp"
-                        app:boxStrokeColor="@color/white">
+                        style="@style/SettingsDropdown"
+                        android:hint="@string/select">
 
                         <com.google.android.material.textfield.MaterialAutoCompleteTextView
                             android:id="@+id/fps_limit"
-                            android:layout_width="wrap_content"
-                            android:layout_height="match_parent"
-                            android:inputType="none"
-                            android:padding="@dimen/_7sdp"
-                            android:textColor="@color/white"
-                            android:textSize="@dimen/_11ssp" />
+                            style="@style/SettingsDropdownText" />
                     </com.google.android.material.textfield.TextInputLayout>
                 </RelativeLayout>
 
@@ -400,47 +187,26 @@
                     android:layout_height="@dimen/_50sdp"
                     android:paddingVertical="@dimen/_10sdp">
 
-                    <ImageView
-                        android:id="@+id/fullscreenmodeIcon"
-                        android:layout_width="@dimen/_30sdp"
-                        android:layout_height="@dimen/_30sdp"
-                        android:background="@drawable/round_back_security"
-                        android:padding="@dimen/_10sdp"
-                        android:src="@drawable/security_icon"
-                        tools:ignore="ContentDescription" />
-
                     <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_centerVertical="true"
-                        android:layout_marginStart="@dimen/_15sdp"
-                        android:layout_toEndOf="@+id/fullscreenmodeIcon"
-                        android:text="@string/full_screen_mode"
-                        android:textColor="#FFFFFF"
-                        android:textStyle="bold"
-                        tools:ignore="RelativeOverlap" />
+                        style="@style/SettingsLabel"
+                        android:text="@string/full_screen_mode" />
 
                     <Switch
                         android:id="@+id/fullscreen_switch"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_alignParentEnd="true"
-                        android:layout_centerVertical="true"
-                        android:checked="false"
-                        android:scaleX="1"
-                        android:scaleY="1.2"
-                        android:textSize="@dimen/_11sdp"
-                        android:thumb="@drawable/ic_thumb"
-                        android:track="@drawable/bg_track"
-                        tools:ignore="UseSwitchCompatOrMaterialXml,TouchTargetSizeCheck" />
+                        style="@style/SettingsSwitch" />
                 </RelativeLayout>
             </LinearLayout>
+
+            <!-- ==================== CHAT ==================== -->
+            <TextView
+                style="@style/SettingsSection"
+                android:text="@string/section_chat" />
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="@dimen/_15sdp"
-                android:layout_marginTop="@dimen/_15sdp"
+                android:layout_marginTop="@dimen/_6sdp"
                 android:layout_marginEnd="@dimen/_15sdp"
                 android:background="@drawable/round_back_whiite10_20"
                 android:orientation="vertical"
@@ -452,39 +218,13 @@
                     android:layout_height="@dimen/_50sdp"
                     android:paddingVertical="@dimen/_10sdp">
 
-                    <ImageView
-                        android:id="@+id/voicechatIcon"
-                        android:layout_width="@dimen/_30sdp"
-                        android:layout_height="@dimen/_30sdp"
-                        android:background="@drawable/round_back_security"
-                        android:padding="@dimen/_10sdp"
-                        android:src="@drawable/security_icon"
-                        tools:ignore="ContentDescription" />
-
                     <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_centerVertical="true"
-                        android:layout_marginStart="@dimen/_15sdp"
-                        android:layout_toEndOf="@+id/voicechatIcon"
-                        android:text="@string/voice_chat"
-                        android:textColor="#FFFFFF"
-                        android:textStyle="bold"
-                        tools:ignore="RelativeOverlap" />
+                        style="@style/SettingsLabel"
+                        android:text="@string/voice_chat" />
 
                     <Switch
                         android:id="@+id/voice_switch"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_alignParentEnd="true"
-                        android:layout_centerVertical="true"
-                        android:checked="false"
-                        android:scaleX="1"
-                        android:scaleY="1.2"
-                        android:textSize="@dimen/_11sdp"
-                        android:thumb="@drawable/ic_thumb"
-                        android:track="@drawable/bg_track"
-                        tools:ignore="UseSwitchCompatOrMaterialXml,TouchTargetSizeCheck,DuplicateSpeakableTextCheck" />
+                        style="@style/SettingsSwitch" />
                 </RelativeLayout>
 
                 <!-- Chat Timestamp -->
@@ -493,337 +233,13 @@
                     android:layout_height="@dimen/_50sdp"
                     android:paddingVertical="@dimen/_10sdp">
 
-                    <ImageView
-                        android:id="@+id/chattimestampIcon"
-                        android:layout_width="@dimen/_30sdp"
-                        android:layout_height="@dimen/_30sdp"
-                        android:background="@drawable/round_back_security"
-                        android:padding="@dimen/_10sdp"
-                        android:src="@drawable/security_icon"
-                        tools:ignore="ContentDescription" />
-
                     <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_centerVertical="true"
-                        android:layout_marginStart="@dimen/_15sdp"
-                        android:layout_toEndOf="@+id/chattimestampIcon"
-                        android:text="@string/chat_timestamp"
-                        android:textColor="#FFFFFF"
-                        android:textStyle="bold"
-                        tools:ignore="RelativeOverlap" />
+                        style="@style/SettingsLabel"
+                        android:text="@string/chat_timestamp" />
 
                     <Switch
                         android:id="@+id/timestamp_switch"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_alignParentEnd="true"
-                        android:layout_centerVertical="true"
-                        android:checked="false"
-                        android:scaleX="1"
-                        android:scaleY="1.2"
-                        android:textSize="@dimen/_11sdp"
-                        android:thumb="@drawable/ic_thumb"
-                        android:track="@drawable/bg_track"
-                        tools:ignore="UseSwitchCompatOrMaterialXml,TouchTargetSizeCheck" />
-                </RelativeLayout>
-
-                <!-- Modify Game Files -->
-                <RelativeLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="@dimen/_50sdp"
-                    android:paddingVertical="@dimen/_10sdp">
-
-                    <ImageView
-                        android:id="@+id/modifygamefilesIcon"
-                        android:layout_width="@dimen/_30sdp"
-                        android:layout_height="@dimen/_30sdp"
-                        android:background="@drawable/round_back_security"
-                        android:padding="@dimen/_10sdp"
-                        android:src="@drawable/security_icon"
-                        tools:ignore="ContentDescription" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_centerVertical="true"
-                        android:layout_marginStart="@dimen/_15sdp"
-                        android:layout_toEndOf="@+id/modifygamefilesIcon"
-                        android:text="@string/modify_game_files"
-                        android:textColor="#FFFFFF"
-                        android:textStyle="bold"
-                        tools:ignore="RelativeOverlap" />
-
-                    <Switch
-                        android:id="@+id/modify_switch"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_alignParentEnd="true"
-                        android:layout_centerVertical="true"
-                        android:checked="false"
-                        android:scaleX="1"
-                        android:scaleY="1.2"
-                        android:textSize="@dimen/_11sdp"
-                        android:thumb="@drawable/ic_thumb"
-                        android:track="@drawable/bg_track"
-                        tools:ignore="UseSwitchCompatOrMaterialXml,TouchTargetSizeCheck" />
-                </RelativeLayout>
-
-            </LinearLayout>
-
-            <LinearLayout
-                android:id="@+id/mods_layout"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="@dimen/_15sdp"
-                android:layout_marginTop="@dimen/_15sdp"
-                android:layout_marginEnd="@dimen/_15sdp"
-                android:background="@drawable/round_back_whiite10_20"
-                android:orientation="vertical"
-                android:padding="@dimen/_10sdp">
-
-                <!-- CLEO Scripts -->
-                <RelativeLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="@dimen/_50sdp"
-                    android:paddingVertical="@dimen/_10sdp">
-
-                    <ImageView
-                        android:id="@+id/cleoIcon"
-                        android:layout_width="@dimen/_30sdp"
-                        android:layout_height="@dimen/_30sdp"
-                        android:background="@drawable/round_back_security"
-                        android:padding="@dimen/_10sdp"
-                        android:src="@drawable/security_icon"
-                        tools:ignore="ContentDescription" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_centerVertical="true"
-                        android:layout_marginStart="@dimen/_15sdp"
-                        android:layout_toEndOf="@+id/cleoIcon"
-                        android:text="@string/cleo_scripts"
-                        android:textColor="#FFFFFF"
-                        android:textStyle="bold"
-                        tools:ignore="RelativeOverlap" />
-
-                    <Switch
-                        android:id="@+id/cleo_switch"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_alignParentEnd="true"
-                        android:layout_centerVertical="true"
-                        android:checked="false"
-                        android:contentDescription="@string/todo"
-                        android:scaleX="1"
-                        android:scaleY="1.2"
-                        android:textSize="@dimen/_11sdp"
-                        android:thumb="@drawable/ic_thumb"
-                        android:track="@drawable/bg_track"
-                        tools:ignore="UseSwitchCompatOrMaterialXml,TouchTargetSizeCheck" />
-                </RelativeLayout>
-
-                <!-- AML Scripts -->
-                <RelativeLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="@dimen/_50sdp"
-                    android:paddingVertical="@dimen/_10sdp">
-
-                    <ImageView
-                        android:id="@+id/amlIcon"
-                        android:layout_width="@dimen/_30sdp"
-                        android:layout_height="@dimen/_30sdp"
-                        android:background="@drawable/round_back_security"
-                        android:contentDescription="@string/todo"
-                        android:padding="@dimen/_10sdp"
-                        android:src="@drawable/security_icon" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_centerVertical="true"
-                        android:layout_marginStart="@dimen/_15sdp"
-                        android:layout_toEndOf="@+id/amlIcon"
-                        android:text="@string/aml_scripts"
-                        android:textColor="#FFFFFF"
-                        android:textStyle="bold"
-                        tools:ignore="RelativeOverlap" />
-
-                    <Switch
-                        android:id="@+id/aml_switch"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_alignParentEnd="true"
-                        android:layout_centerVertical="true"
-                        android:checked="false"
-                        android:scaleX="1"
-                        android:scaleY="1.2"
-                        android:textSize="@dimen/_11sdp"
-                        android:thumb="@drawable/ic_thumb"
-                        android:track="@drawable/bg_track"
-                        tools:ignore="UseSwitchCompatOrMaterialXml,TouchTargetSizeCheck" />
-                </RelativeLayout>
-
-                <!-- Monetloader Scripts -->
-                <RelativeLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="@dimen/_50sdp"
-                    android:paddingVertical="@dimen/_10sdp">
-
-                    <ImageView
-                        android:id="@+id/monetloaderIcon"
-                        android:layout_width="@dimen/_30sdp"
-                        android:layout_height="@dimen/_30sdp"
-                        android:background="@drawable/round_back_security"
-                        android:padding="@dimen/_10sdp"
-                        android:src="@drawable/security_icon"
-                        tools:ignore="ContentDescription" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_centerVertical="true"
-                        android:layout_marginStart="@dimen/_15sdp"
-                        android:layout_toEndOf="@+id/monetloaderIcon"
-                        android:text="@string/monetloader_scripts"
-                        android:textColor="#FFFFFF"
-                        android:textStyle="bold"
-                        tools:ignore="RelativeOverlap" />
-
-                    <Switch
-                        android:id="@+id/monet_switch"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_alignParentEnd="true"
-                        android:layout_centerVertical="true"
-                        android:checked="false"
-                        android:scaleX="1"
-                        android:scaleY="1.2"
-                        android:textSize="@dimen/_11sdp"
-                        android:thumb="@drawable/ic_thumb"
-                        android:track="@drawable/bg_track"
-                        tools:ignore="UseSwitchCompatOrMaterialXml,TouchTargetSizeCheck" />
-                </RelativeLayout>
-
-                <!-- Modloader Scripts -->
-                <RelativeLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="@dimen/_50sdp"
-                    android:paddingVertical="@dimen/_10sdp">
-
-                    <ImageView
-                        android:id="@+id/modloaderIcon"
-                        android:layout_width="@dimen/_30sdp"
-                        android:layout_height="@dimen/_30sdp"
-                        android:background="@drawable/round_back_security"
-                        android:padding="@dimen/_10sdp"
-                        android:src="@drawable/security_icon"
-                        tools:ignore="ContentDescription" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_centerVertical="true"
-                        android:layout_marginStart="@dimen/_15sdp"
-                        android:layout_toEndOf="@+id/modloaderIcon"
-                        android:text="@string/mod_loader"
-                        android:textColor="#FFFFFF"
-                        android:textStyle="bold"
-                        tools:ignore="RelativeOverlap" />
-
-                    <Switch
-                        android:id="@+id/modloader_switch"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_alignParentEnd="true"
-                        android:layout_centerVertical="true"
-                        android:checked="false"
-                        android:scaleX="1"
-                        android:scaleY="1.2"
-                        android:textSize="@dimen/_11sdp"
-                        android:thumb="@drawable/ic_thumb"
-                        android:track="@drawable/bg_track"
-                        tools:ignore="UseSwitchCompatOrMaterialXml,TouchTargetSizeCheck" />
-                </RelativeLayout>
-
-            </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="@dimen/_15sdp"
-                android:layout_marginTop="@dimen/_15sdp"
-                android:layout_marginEnd="@dimen/_15sdp"
-                android:layout_marginBottom="@dimen/_15sdp"
-                android:background="@drawable/round_back_whiite10_20"
-                android:orientation="vertical"
-                android:padding="@dimen/_10sdp">
-
-                <!-- Game Files Type -->
-                <RelativeLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="@dimen/_50sdp"
-                    android:paddingVertical="@dimen/_10sdp">
-
-                    <ImageView
-                        android:id="@+id/gamefilestypeIcon"
-                        android:layout_width="@dimen/_30sdp"
-                        android:layout_height="@dimen/_30sdp"
-                        android:layout_alignParentStart="true"
-                        android:layout_centerVertical="true"
-                        android:background="@drawable/round_back_security"
-                        android:padding="@dimen/_10sdp"
-                        android:src="@drawable/security_icon"
-                        tools:ignore="ContentDescription" />
-
-                    <TextView
-                        android:id="@+id/game_files_type_text"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_centerVertical="true"
-                        android:layout_marginStart="@dimen/_15sdp"
-                        android:layout_toEndOf="@id/gamefilestypeIcon"
-                        android:text="@string/game_files_type"
-                        android:textColor="#FFFFFF"
-                        android:textStyle="bold"
-                        tools:ignore="RelativeOverlap" />
-
-                    <com.google.android.material.button.MaterialButtonToggleGroup
-                        android:id="@+id/datatype_layout"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_alignParentEnd="true"
-                        android:layout_centerVertical="true">
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/data_full"
-                            style="?attr/materialButtonOutlinedStyle"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:minWidth="@dimen/_50sdp"
-                            android:minHeight="@dimen/_20sdp"
-                            android:paddingHorizontal="@dimen/_6sdp"
-                            android:text="FULL"
-                            android:textAllCaps="false"
-                            android:textSize="@dimen/_11ssp" />
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/data_lite"
-                            style="?attr/materialButtonOutlinedStyle"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:minWidth="@dimen/_50sdp"
-                            android:minHeight="@dimen/_20sdp"
-                            android:paddingHorizontal="@dimen/_6sdp"
-                            android:text="LITE"
-                            android:textAllCaps="false"
-                            android:textSize="@dimen/_11ssp" />
-
-                    </com.google.android.material.button.MaterialButtonToggleGroup>
-
+                        style="@style/SettingsSwitch" />
                 </RelativeLayout>
 
                 <!-- Font Size -->
@@ -832,49 +248,23 @@
                     android:layout_height="@dimen/_50sdp"
                     android:paddingVertical="@dimen/_10sdp">
 
-                    <ImageView
-                        android:id="@+id/fontsizeIcon"
-                        android:layout_width="@dimen/_30sdp"
-                        android:layout_height="@dimen/_30sdp"
-                        android:background="@drawable/round_back_security"
-                        android:padding="@dimen/_10sdp"
-                        android:src="@drawable/security_icon"
-                        tools:ignore="ContentDescription,ImageContrastCheck" />
-
                     <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_centerVertical="true"
-                        android:layout_marginStart="@dimen/_15sdp"
-                        android:layout_toEndOf="@+id/fontsizeIcon"
-                        android:text="Font Size"
-                        android:textColor="#FFFFFF"
-                        android:textStyle="bold"
-                        tools:ignore="RelativeOverlap" />
+                        style="@style/SettingsLabel"
+                        android:text="Font Size" />
 
                     <com.google.android.material.textfield.TextInputLayout
                         android:id="@+id/fontsize_layout"
-                        style="?attr/textInputStyle"
-                        android:layout_width="wrap_content"
-                        android:layout_height="match_parent"
-                        android:layout_alignParentEnd="true"
-                        android:layout_marginRight="@dimen/_5sdp">
+                        style="@style/SettingsInput"
+                        android:layout_alignParentEnd="true">
 
                         <com.google.android.material.textfield.TextInputEditText
                             android:id="@+id/fontsize"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:digits="1234567890"
-                            android:hint="Size"
-                            android:maxLength="4"
-                            android:padding="@dimen/_7sdp"
-                            android:singleLine="true"
-                            android:text="26.0"
-                            android:textSize="@dimen/_11ssp"
-                            tools:ignore="TouchTargetSizeCheck,SpeakableTextPresentCheck" />
-
+                            style="@style/SettingsInputText"
+                            android:digits="1234567890."
+                            android:hint="26"
+                            android:maxLength="5"
+                            android:text="26.0" />
                     </com.google.android.material.textfield.TextInputLayout>
-
                 </RelativeLayout>
 
                 <!-- Chat Strings -->
@@ -883,28 +273,9 @@
                     android:layout_height="@dimen/_50sdp"
                     android:paddingVertical="@dimen/_10sdp">
 
-                    <ImageView
-                        android:id="@+id/chatstringsIcon"
-                        android:layout_width="@dimen/_30sdp"
-                        android:layout_height="@dimen/_30sdp"
-                        android:layout_alignParentStart="true"
-                        android:layout_centerVertical="true"
-                        android:background="@drawable/round_back_security"
-                        android:padding="@dimen/_10sdp"
-                        android:src="@drawable/security_icon"
-                        tools:ignore="ContentDescription" />
-
                     <TextView
-                        android:id="@+id/chat_strings_text"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_centerVertical="true"
-                        android:layout_marginStart="@dimen/_15sdp"
-                        android:layout_toEndOf="@id/chatstringsIcon"
-                        android:text="@string/chat_strings"
-                        android:textColor="#FFFFFF"
-                        android:textStyle="bold"
-                        tools:ignore="RelativeOverlap" />
+                        style="@style/SettingsLabel"
+                        android:text="@string/chat_strings" />
 
                     <com.google.android.material.button.MaterialButtonToggleGroup
                         android:id="@+id/chatstrings_layout"
@@ -946,9 +317,7 @@
                             android:paddingHorizontal="@dimen/_6sdp"
                             android:text="+"
                             android:textSize="@dimen/_11ssp" />
-
                     </com.google.android.material.button.MaterialButtonToggleGroup>
-
                 </RelativeLayout>
 
                 <!-- Chat Position -->
@@ -957,69 +326,37 @@
                     android:layout_height="@dimen/_50sdp"
                     android:paddingVertical="@dimen/_10sdp">
 
-                    <ImageView
-                        android:id="@+id/chatposIcon"
-                        android:layout_width="@dimen/_30sdp"
-                        android:layout_height="@dimen/_30sdp"
-                        android:background="@drawable/round_back_security"
-                        android:padding="@dimen/_10sdp"
-                        android:src="@drawable/security_icon"
-                        tools:ignore="ContentDescription,ImageContrastCheck" />
-
                     <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_centerVertical="true"
-                        android:layout_marginStart="@dimen/_15sdp"
-                        android:layout_toEndOf="@+id/chatposIcon"
-                        android:text="@string/chat_position"
-                        android:textColor="#FFFFFF"
-                        android:textStyle="bold"
-                        tools:ignore="RelativeOverlap" />
-
-                    <com.google.android.material.textfield.TextInputLayout
-                        android:id="@+id/chatposx_layout"
-                        style="?attr/textInputStyle"
-                        android:layout_width="wrap_content"
-                        android:layout_height="match_parent"
-                        android:layout_marginRight="@dimen/_5sdp"
-                        android:layout_toStartOf="@+id/chatposy_layout">
-
-                        <com.google.android.material.textfield.TextInputEditText
-                            android:id="@+id/chatposx"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:digits="1234567890"
-                            android:hint="X"
-                            android:maxLength="4"
-                            android:padding="@dimen/_7sdp"
-                            android:singleLine="true"
-                            android:text="100"
-                            android:textSize="@dimen/_11ssp"
-                            tools:ignore="TouchTargetSizeCheck,SpeakableTextPresentCheck" />
-
-                    </com.google.android.material.textfield.TextInputLayout>
+                        style="@style/SettingsLabel"
+                        android:text="@string/chat_position" />
 
                     <com.google.android.material.textfield.TextInputLayout
                         android:id="@+id/chatposy_layout"
-                        style="?attr/textInputStyle"
-                        android:layout_width="wrap_content"
-                        android:layout_height="match_parent"
+                        style="@style/SettingsInput"
                         android:layout_alignParentEnd="true">
 
                         <com.google.android.material.textfield.TextInputEditText
                             android:id="@+id/chatposy"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
+                            style="@style/SettingsInputText"
                             android:digits="1234567890"
                             android:hint="Y"
                             android:maxLength="4"
-                            android:padding="@dimen/_7sdp"
-                            android:singleLine="true"
-                            android:text="10"
-                            android:textSize="@dimen/_11ssp"
-                            tools:ignore="TouchTargetSizeCheck,SpeakableTextPresentCheck" />
+                            android:text="10" />
+                    </com.google.android.material.textfield.TextInputLayout>
 
+                    <com.google.android.material.textfield.TextInputLayout
+                        android:id="@+id/chatposx_layout"
+                        style="@style/SettingsInput"
+                        android:layout_marginEnd="@dimen/_5sdp"
+                        android:layout_toStartOf="@+id/chatposy_layout">
+
+                        <com.google.android.material.textfield.TextInputEditText
+                            android:id="@+id/chatposx"
+                            style="@style/SettingsInputText"
+                            android:digits="1234567890"
+                            android:hint="X"
+                            android:maxLength="4"
+                            android:text="100" />
                     </com.google.android.material.textfield.TextInputLayout>
                 </RelativeLayout>
 
@@ -1029,70 +366,113 @@
                     android:layout_height="@dimen/_50sdp"
                     android:paddingVertical="@dimen/_10sdp">
 
-                    <ImageView
-                        android:id="@+id/chatsizeIcon"
-                        android:layout_width="@dimen/_30sdp"
-                        android:layout_height="@dimen/_30sdp"
-                        android:background="@drawable/round_back_security"
-                        android:padding="@dimen/_10sdp"
-                        android:src="@drawable/security_icon"
-                        tools:ignore="ContentDescription" />
-
                     <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_centerVertical="true"
-                        android:layout_marginStart="@dimen/_15sdp"
-                        android:layout_toEndOf="@+id/chatsizeIcon"
-                        android:text="@string/chat_size"
-                        android:textColor="#FFFFFF"
-                        android:textStyle="bold"
-                        tools:ignore="RelativeOverlap" />
-
-                    <com.google.android.material.textfield.TextInputLayout
-                        android:id="@+id/chatsizex_layout"
-                        style="?attr/textInputStyle"
-                        android:layout_width="wrap_content"
-                        android:layout_height="match_parent"
-                        android:layout_marginRight="@dimen/_5sdp"
-                        android:layout_toStartOf="@+id/chatsizey_layout">
-
-                        <com.google.android.material.textfield.TextInputEditText
-                            android:id="@+id/chatsizex"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:digits="1234567890"
-                            android:hint="X"
-                            android:maxLength="4"
-                            android:padding="@dimen/_7sdp"
-                            android:singleLine="true"
-                            android:text="400"
-                            android:textSize="@dimen/_11ssp"
-                            tools:ignore="TouchTargetSizeCheck,SpeakableTextPresentCheck" />
-
-                    </com.google.android.material.textfield.TextInputLayout>
+                        style="@style/SettingsLabel"
+                        android:text="@string/chat_size" />
 
                     <com.google.android.material.textfield.TextInputLayout
                         android:id="@+id/chatsizey_layout"
-                        style="?attr/textInputStyle"
-                        android:layout_width="wrap_content"
-                        android:layout_height="match_parent"
+                        style="@style/SettingsInput"
                         android:layout_alignParentEnd="true">
 
                         <com.google.android.material.textfield.TextInputEditText
                             android:id="@+id/chatsizey"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
+                            style="@style/SettingsInputText"
                             android:digits="1234567890"
                             android:hint="Y"
                             android:maxLength="4"
-                            android:padding="@dimen/_7sdp"
-                            android:singleLine="true"
-                            android:text="150"
-                            android:textSize="@dimen/_11ssp"
-                            tools:ignore="TouchTargetSizeCheck,SpeakableTextPresentCheck" />
-
+                            android:text="150" />
                     </com.google.android.material.textfield.TextInputLayout>
+
+                    <com.google.android.material.textfield.TextInputLayout
+                        android:id="@+id/chatsizex_layout"
+                        style="@style/SettingsInput"
+                        android:layout_marginEnd="@dimen/_5sdp"
+                        android:layout_toStartOf="@+id/chatsizey_layout">
+
+                        <com.google.android.material.textfield.TextInputEditText
+                            android:id="@+id/chatsizex"
+                            style="@style/SettingsInputText"
+                            android:digits="1234567890"
+                            android:hint="X"
+                            android:maxLength="4"
+                            android:text="400" />
+                    </com.google.android.material.textfield.TextInputLayout>
+                </RelativeLayout>
+            </LinearLayout>
+
+            <!-- ==================== ADVANCED ==================== -->
+            <TextView
+                style="@style/SettingsSection"
+                android:text="@string/section_advanced" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/_15sdp"
+                android:layout_marginTop="@dimen/_6sdp"
+                android:layout_marginEnd="@dimen/_15sdp"
+                android:background="@drawable/round_back_whiite10_20"
+                android:orientation="vertical"
+                android:padding="@dimen/_10sdp">
+
+                <!-- Modify Game Files -->
+                <RelativeLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="@dimen/_50sdp"
+                    android:paddingVertical="@dimen/_10sdp">
+
+                    <TextView
+                        style="@style/SettingsLabel"
+                        android:text="@string/modify_game_files" />
+
+                    <Switch
+                        android:id="@+id/modify_switch"
+                        style="@style/SettingsSwitch" />
+                </RelativeLayout>
+
+                <!-- Game Files Type -->
+                <RelativeLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="@dimen/_50sdp"
+                    android:paddingVertical="@dimen/_10sdp">
+
+                    <TextView
+                        android:id="@+id/game_files_type_text"
+                        style="@style/SettingsLabel"
+                        android:text="@string/game_files_type" />
+
+                    <com.google.android.material.button.MaterialButtonToggleGroup
+                        android:id="@+id/datatype_layout"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_alignParentEnd="true"
+                        android:layout_centerVertical="true">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/data_full"
+                            style="?attr/materialButtonOutlinedStyle"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:minWidth="@dimen/_50sdp"
+                            android:minHeight="@dimen/_20sdp"
+                            android:paddingHorizontal="@dimen/_6sdp"
+                            android:text="@string/full"
+                            android:textAllCaps="false"
+                            android:textSize="@dimen/_11ssp" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/data_lite"
+                            style="?attr/materialButtonOutlinedStyle"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:minWidth="@dimen/_50sdp"
+                            android:minHeight="@dimen/_20sdp"
+                            android:paddingHorizontal="@dimen/_6sdp"
+                            android:text="LITE"
+                            android:textAllCaps="false"
+                            android:textSize="@dimen/_11ssp" />
+                    </com.google.android.material.button.MaterialButtonToggleGroup>
                 </RelativeLayout>
 
                 <!-- Reset Settings -->
@@ -1101,25 +481,10 @@
                     android:layout_height="@dimen/_50sdp"
                     android:paddingVertical="@dimen/_10sdp">
 
-                    <ImageView
-                        android:id="@+id/resetIcon"
-                        android:layout_width="@dimen/_30sdp"
-                        android:layout_height="@dimen/_30sdp"
-                        android:background="@drawable/round_back_security"
-                        android:padding="@dimen/_10sdp"
-                        android:src="@drawable/security_icon"
-                        tools:ignore="ContentDescription,TooManyViews" />
-
                     <TextView
                         android:id="@+id/resetText"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_centerVertical="true"
-                        android:layout_marginStart="@dimen/_15sdp"
-                        android:layout_toEndOf="@+id/resetIcon"
-                        android:text="@string/reset_settings"
-                        android:textColor="#FFFFFF"
-                        android:textStyle="bold" />
+                        style="@style/SettingsLabel"
+                        android:text="@string/reset_settings" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/restore_button"
@@ -1127,6 +492,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_alignParentEnd="true"
+                        android:layout_centerVertical="true"
                         android:backgroundTint="@color/colorPrimary"
                         android:fontFamily="@font/montserrat_bold"
                         android:text="@string/reset"
@@ -1134,8 +500,18 @@
                         android:textSize="@dimen/_11ssp"
                         tools:ignore="RelativeOverlap,TouchTargetSizeCheck" />
                 </RelativeLayout>
-
             </LinearLayout>
+
+            <TextView
+                android:id="@+id/copyright_text"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/_12sdp"
+                android:layout_marginBottom="@dimen/_20sdp"
+                android:gravity="center"
+                android:text="@string/copyright"
+                android:textColor="@color/grey"
+                android:textSize="@dimen/_8ssp" />
         </LinearLayout>
     </ScrollView>
-</FrameLayout>
+</LinearLayout>

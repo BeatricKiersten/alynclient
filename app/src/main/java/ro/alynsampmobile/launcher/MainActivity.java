@@ -4,7 +4,6 @@ import android.content.SharedPreferences;
 import android.graphics.drawable.ColorDrawable;
 import android.os.Bundle;
 import android.os.Handler;
-import android.os.Looper;
 import android.os.StrictMode;
 import android.preference.PreferenceManager;
 import android.util.Log;
@@ -26,13 +25,11 @@ import com.applovin.mediation.MaxAdListener;
 import com.applovin.mediation.MaxAdViewAdListener;
 import com.applovin.mediation.MaxError;
 import com.applovin.mediation.ads.MaxInterstitialAd;
-import com.google.android.material.textview.MaterialTextView;
 import com.joom.paranoid.Obfuscate;
 
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 
-import ro.alynsampmobile.game.ui.widgets.WebUI;
 import ro.alynsampmobile.launcher.ui.dialog.RateUsDialog;
 import ro.alynsampmobile.launcher.ui.fragment.InformationPageFragment;
 import ro.alynsampmobile.launcher.ui.fragment.ServersPageFragment;
@@ -46,12 +43,6 @@ public class MainActivity extends AppCompatActivity implements MaxAdListener, Ma
 
     private int retryAttempt;
     private int selectedTab = 1;
-
-    /** Local AlynWeb overlay for smoke-testing without a server (Home button). */
-    private WebUI webTest;
-
-    /** Cycles the demo sizes used by the local Resize button. */
-    private int resizeStep;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -74,8 +65,6 @@ public class MainActivity extends AppCompatActivity implements MaxAdListener, Ma
         // if (interstitialAd == null && !Utils.isTester(this)) {
         //     createInterstitialAd();
         // }
-
-        ((MaterialTextView) findViewById(R.id.ahahaha)).setText(Utils.copyright);
 
         final LinearLayout homeLayout = findViewById(R.id.homeLayout);
         final LinearLayout playLayout = findViewById(R.id.playLayout);
@@ -337,103 +326,18 @@ public class MainActivity extends AppCompatActivity implements MaxAdListener, Ma
     public void onAdCollapsed(final MaxAd maxAd) {
     }
 
-    /**
-     * Shows the local AlynWeb test page as an overlay ON TOP of the launcher,
-     * using the same WebUI/overlay mechanics as the in-game UI (addContentView),
-     * instead of opening a separate fullscreen activity.
-     */
-    public void showWebTestOverlay() {
-        if (webTest == null) {
-            webTest = new WebUI(this, new WebUI.Listener() {
-                @Override
-                public void _webEvent(int viewId, String event, String payload) {
-                    Log.i("WebTest", "event=" + event + " payload=" + payload);
-
-                    // Simulate the Pawn side; no SA-MP connection needed.
-                    if ("ping".equals(event)) {
-                        webTest.sendEvent(viewId, "pong",
-                                "local " + (System.currentTimeMillis() % 100000) + " ms");
-                    } else if ("info".equals(event)) {
-                        webTest.sendEvent(viewId, "server", "local test ok: " + payload);
-                        Toast.makeText(MainActivity.this, "AlynBridge ok", Toast.LENGTH_SHORT).show();
-                    } else if ("toggle-touch".equals(event)) {
-                        // Simulates Web_SetInteractive(playerid, viewid, false):
-                        // the overlay keeps rendering on top, but for 8 seconds
-                        // every touch falls through to the launcher underneath
-                        // (try tapping the tabs or scrolling behind the panel).
-                        // A real server can keep it display-only for as long as
-                        // it wants and re-enable with Web_SetInteractive(..., true).
-                        webTest.setInteractive(viewId, false);
-                        webTest.sendEvent(viewId, "touch", "off");
-                        Toast.makeText(MainActivity.this,
-                                "Click-through ON for 8s - try tapping behind the panel",
-                                Toast.LENGTH_LONG).show();
-
-                        final WebUI overlay = webTest;
-                        new Handler(Looper.getMainLooper()).postDelayed(() -> {
-                            if (overlay.isVisible()) {
-                                overlay.setInteractive(viewId, true);
-                                overlay.sendEvent(viewId, "touch", "on");
-                            }
-                        }, 8000);
-                    } else if ("resize".equals(event)) {
-                        // Simulates Web_SetBounds(playerid, viewid, x, y, w, h):
-                        // moves/resizes the view live, without reloading the page.
-                        resizeStep = (resizeStep + 1) % 3;
-                        float x, y, w, h;
-                        switch (resizeStep) {
-                            case 1: x = 0.05f; y = 0.35f; w = 0.55f; h = 0.60f; break;
-                            case 2: x = 0.35f; y = 0.05f; w = 0.60f; h = 0.50f; break;
-                            default: x = 0.06f; y = 0.10f; w = 0.88f; h = 0.80f; break;
-                        }
-                        webTest.setBounds(viewId, x, y, w, h);
-                        webTest.sendEvent(viewId, "bounds",
-                                String.format(java.util.Locale.US,
-                                        "x=%.2f y=%.2f w=%.2f h=%.2f", x, y, w, h));
-                    }
-                }
-
-                @Override
-                public void _webClosed(int viewId) {
-                    Log.i("WebTest", "closed view=" + viewId);
-                    webTest.destroyCurrent();
-                }
-            });
-        }
-
-        // Centered, partial overlay: launcher stays visible/usable around it.
-        webTest.showTestPage(0.06f, 0.10f, 0.88f, 0.80f);
-    }
-
     @Override
     protected void onStop() {
-        // The launcher and the game share one process. Tear the overlay down
-        // completely (including its pooled WebViews) before the game takes
-        // over, so its Chromium renderers cannot keep memory/CPU while the
-        // player is in-game. The game's WebUI has its own warm pool.
-        if (webTest != null) {
-            webTest.shutdown();
-        }
         super.onStop();
     }
 
     @Override
     protected void onDestroy() {
-        if (webTest != null) {
-            webTest.shutdown();
-            webTest = null;
-        }
         super.onDestroy();
     }
 
     @Override
     public void onBackPressed() {
-        // Back closes the overlay instead of leaving the launcher.
-        if (webTest != null && webTest.isVisible()) {
-            webTest.destroyCurrent();
-            return;
-        }
-
         super.onBackPressed();
         try {
             if (interstitialAd != null && interstitialAd.isReady()) {

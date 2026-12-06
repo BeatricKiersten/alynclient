@@ -3,83 +3,87 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/server_item"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content">
+    android:layout_height="wrap_content"
+    android:paddingHorizontal="@dimen/_4sdp"
+    android:paddingVertical="@dimen/_5sdp">
 
     <androidx.constraintlayout.widget.ConstraintLayout
         android:id="@+id/server_layout"
         android:layout_width="match_parent"
-        android:layout_height="match_parent">
+        android:layout_height="wrap_content"
+        android:background="@drawable/card_dark"
+        android:padding="@dimen/_12sdp">
 
         <com.google.android.material.imageview.ShapeableImageView
             android:id="@+id/server_password"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="@dimen/_5sdp"
-            android:layout_marginTop="@dimen/_5sdp"
-            app:layout_constraintBottom_toBottomOf="parent"
+            android:layout_width="@dimen/_16sdp"
+            android:layout_height="@dimen/_16sdp"
+            android:layout_marginStart="@dimen/_2sdp"
+            android:layout_marginTop="@dimen/_4sdp"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent"
-            app:srcCompat="@drawable/ic_unlocked" />
+            app:srcCompat="@drawable/ic_unlocked"
+            app:tint="@color/colorPrimary" />
 
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/server_name"
-            android:layout_width="match_parent"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="@dimen/_30sdp"
-            android:layout_marginTop="@dimen/_5sdp"
+            android:layout_marginStart="@dimen/_10sdp"
             android:fontFamily="@font/gotham"
             android:maxLines="1"
             android:text="Loading..."
+            android:textColor="@color/white"
             android:textSize="@dimen/_12ssp"
             android:textStyle="bold"
             app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintStart_toEndOf="@id/server_password"
             app:layout_constraintTop_toTopOf="parent" />
 
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/server_address"
-            android:layout_width="match_parent"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="@dimen/_30sdp"
+            android:layout_marginStart="@dimen/_10sdp"
+            android:layout_marginTop="@dimen/_3sdp"
             android:fontFamily="@font/gotham"
             android:maxLines="1"
             android:text="Address: 127.0.0.1:7777"
-            android:textColor="#909090"
-            android:textSize="@dimen/_10ssp"
-            android:textStyle="bold"
+            android:textColor="#9090A8"
+            android:textSize="@dimen/_9ssp"
             app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintStart_toEndOf="@id/server_password"
             app:layout_constraintTop_toBottomOf="@id/server_name" />
 
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/server_gamemode"
-            android:layout_width="match_parent"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="@dimen/_30sdp"
+            android:layout_marginStart="@dimen/_10sdp"
+            android:layout_marginTop="@dimen/_3sdp"
             android:fontFamily="@font/gotham"
             android:maxLines="1"
             android:text="Gamemode: Mobile/PC"
-            android:textColor="#909090"
-            android:textSize="@dimen/_10ssp"
-            android:textStyle="bold"
+            android:textColor="#9090A8"
+            android:textSize="@dimen/_9ssp"
             app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintStart_toEndOf="@id/server_password"
             app:layout_constraintTop_toBottomOf="@id/server_address" />
 
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/server_players"
-            android:layout_width="match_parent"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="@dimen/_30sdp"
+            android:layout_marginStart="@dimen/_10sdp"
+            android:layout_marginTop="@dimen/_3sdp"
             android:fontFamily="@font/gotham"
             android:maxLines="1"
             android:text="Players: 0 / 0"
-            android:textColor="#909090"
-            android:textSize="@dimen/_10ssp"
-            android:textStyle="bold"
+            android:textColor="#9090A8"
+            android:textSize="@dimen/_9ssp"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintStart_toEndOf="@id/server_password"
             app:layout_constraintTop_toBottomOf="@id/server_gamemode" />
 
     </androidx.constraintlayout.widget.ConstraintLayout>

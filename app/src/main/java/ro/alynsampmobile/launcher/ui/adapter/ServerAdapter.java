@@ -41,6 +41,12 @@ public class ServerAdapter extends RecyclerView.Adapter<ServerAdapter.ViewHolder
     public List<ServerModel> serverModel;
     boolean is_hosted;
 
+    /**
+     * Optional server pinned to the top of the list (e.g. RawSide).
+     * Refreshed like any other entry, but can not be deleted from favorites.
+     */
+    public ServerModel pinnedServer = null;
+
     static class ViewHolder extends RecyclerView.ViewHolder {
         ConstraintLayout server_item;
         MaterialTextView server_name;
@@ -81,7 +87,12 @@ public class ServerAdapter extends RecyclerView.Adapter<ServerAdapter.ViewHolder
             return;
         }
 
+        boolean isPinned = pinnedServer != null
+                && serverModel.get(position).server_host.equals(pinnedServer.server_host);
+
         viewHolder.server_name.setText(serverModel.get(position).server_name);
+        viewHolder.server_name.setTextColor(activity.getResources().getColor(
+                isPinned ? R.color.md_theme_dark_primary : R.color.white));
         viewHolder.server_address.setText("Address: " + serverModel.get(position).server_host + ":" + serverModel.get(position).server_port);
 
         if (serverModel.get(position).server_password.equals("0")) {
@@ -137,7 +148,7 @@ public class ServerAdapter extends RecyclerView.Adapter<ServerAdapter.ViewHolder
                 has_password = true;
             }
 
-            if (is_hosted) {
+            if (is_hosted || isPinned) {
                 delete_button.setVisibility(View.GONE);
             } else {
                 delete_button.setVisibility(View.VISIBLE);
@@ -234,10 +245,23 @@ public class ServerAdapter extends RecyclerView.Adapter<ServerAdapter.ViewHolder
                 String host = serverJson.getString("host");
                 String port = serverJson.getString("port");
 
+                // skip favorites that duplicate the pinned server
+                if (pinnedServer != null && pinnedServer.server_host.equals(host)) {
+                    continue;
+                }
+
                 serverModel.add(new ServerModel("Loading...", host, port, "0", "Mobile / PC", "0", "0", "English"));
             }
         } catch (Exception e) {
             e.printStackTrace();
+        }
+
+        if (pinnedServer != null) {
+            serverModel.add(0, new ServerModel(
+                    pinnedServer.server_name, pinnedServer.server_host, pinnedServer.server_port,
+                    pinnedServer.server_password, pinnedServer.server_gamemode,
+                    pinnedServer.server_players, pinnedServer.server_maxplayers,
+                    pinnedServer.server_language));
         }
 
         notifyDataSetChanged();
@@ -285,7 +309,11 @@ public class ServerAdapter extends RecyclerView.Adapter<ServerAdapter.ViewHolder
 
             if (!isDone) {
                 try {
-                    serverModel.set(position, new ServerModel("Loading...", host, port, "0", "Mobile / PC", "0", "0", "English"));
+                    // Keep the pinned server name instead of "Loading..." when
+                    // it can not be queried (offline or address not set yet).
+                    String fallbackName = pinnedServer != null && pinnedServer.server_host.equals(host)
+                            ? pinnedServer.server_name : "Loading...";
+                    serverModel.set(position, new ServerModel(fallbackName, host, port, "0", "Mobile / PC", "0", "0", "English"));
                     activity.runOnUiThread(() -> notifyItemChanged(position));
                 } catch (Exception e) {
                     Log.e("LoadServers", "Error updating UI: " + e.getMessage());

@@ -41,23 +41,25 @@ import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.Response;
 import ro.alynsampmobile.launcher.BuildConfig;
-import ro.alynsampmobile.launcher.ui.adapter.PreviewAdapter;
 import ro.alynsampmobile.launcher.ui.fragment.SupportPageFragment;
 
 @Obfuscate
 public class Utils {
     public static String copyright = "Copyright © Alyn_SAMPMOBILE";
-    public static String web = "https://alynsampmobile.pro/";
-    public static String github = "https://github.com/alyn-dev";
-    public static String update = web + "update.json";
-    public static String discord = web + "discord";
-    public static String changelog = web + "changelog.txt";
-    public static String hostedServersFileStr = web + "servers.json";
-    public static String bannedServersFileStr = web + "banned.json";
-    public static String faqURL = web + "faq.json";
-    public static String previewsUrl = web + "images/previews.json";
+    // The old app/website server has been retired; these URLs are kept only for
+    // legacy update/FAQ flows and simply fail until they are re-pointed.
+    public static String update = "https://alynsampmobile.pro/update.json";
+    public static String discord = "https://discord.gg/Ftj7pvbfyK";
+    public static String changelog = "https://alynsampmobile.pro/changelog.txt";
+    public static String hostedServersFileStr = "https://alynsampmobile.pro/servers.json";
+    public static String bannedServersFileStr = "https://alynsampmobile.pro/banned.json";
+    public static String faqURL = "https://alynsampmobile.pro/faq.json";
 
-    private static List<PreviewAdapter.PreviewItem> cachedPreviews = null;
+    // Pinned RawSide server, always shown first on the Play page.
+    // TODO: replace with the real RawSide server address.
+    public static final String RAWSIDE_HOST = "rawside.invalid";
+    public static final String RAWSIDE_PORT = "7777";
+
     private static List<SupportPageFragment.FAQItem> cachedFaqs = null;
 
     public enum GPUType {
@@ -136,82 +138,6 @@ public class Utils {
         // not freeze the UI thread on a dead request.
         return "The app server has been retired, so the online changelog is no longer available.\n\n"
                 + "Client version: " + BuildConfig.VERSION_NAME;
-    }
-
-    public static void fetchPreviews(final PreviewCallback callback) {
-        if (cachedPreviews != null && !cachedPreviews.isEmpty()) {
-            if (callback != null) {
-                new Handler(Looper.getMainLooper()).post(() -> callback.onSuccess(cachedPreviews));
-            }
-            return;
-        }
-
-        OkHttpClient client = new OkHttpClient();
-        Request request = new Request.Builder()
-                .url(previewsUrl)
-                .build();
-
-        client.newCall(request).enqueue(new Callback() {
-            @Override
-            public void onFailure(Call call, IOException e) {
-                new Handler(Looper.getMainLooper()).post(() -> {
-                    e.printStackTrace();
-                    if (callback != null) {
-                        callback.onError(e);
-                    }
-                });
-            }
-
-            @Override
-            public void onResponse(Call call, Response response) throws IOException {
-                if (!response.isSuccessful()) {
-                    new Handler(Looper.getMainLooper()).post(() -> {
-                        if (callback != null) {
-                            callback.onError(new IOException("Unexpected response code: " + response.code()));
-                        }
-                    });
-                    return;
-                }
-
-                String jsonResponse = response.body().string();
-                try {
-                    JSONArray jsonArray = new JSONArray(jsonResponse);
-                    List<PreviewAdapter.PreviewItem> previews = new ArrayList<>();
-
-                    for (int i = 0; i < jsonArray.length(); i++) {
-                        JSONObject jsonObject = jsonArray.getJSONObject(i);
-                        String imageUrl = jsonObject.getString("imageUrl");
-                        String title = jsonObject.getString("title");
-                        String subtitle = jsonObject.getString("subtitle");
-
-                        PreviewAdapter.PreviewItem item = new PreviewAdapter.PreviewItem(imageUrl, title, subtitle);
-                        previews.add(item);
-                    }
-
-                    cachedPreviews = previews;
-
-                    new Handler(Looper.getMainLooper()).post(() -> {
-                        if (callback != null) {
-                            callback.onSuccess(previews);
-                        }
-                    });
-
-                } catch (JSONException e) {
-                    new Handler(Looper.getMainLooper()).post(() -> {
-                        e.printStackTrace();
-                        if (callback != null) {
-                            callback.onError(e);
-                        }
-                    });
-                }
-            }
-        });
-    }
-
-    public interface PreviewCallback {
-        void onSuccess(List<PreviewAdapter.PreviewItem> previews);
-
-        void onError(Exception e);
     }
 
     public static void fetchFaqs(FaqCallback callback) {

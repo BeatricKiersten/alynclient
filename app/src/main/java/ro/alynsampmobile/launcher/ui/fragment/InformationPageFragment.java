@@ -6,75 +6,59 @@ import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.ImageView;
+import android.widget.TextView;
 
 import androidx.appcompat.app.AlertDialog;
 import androidx.fragment.app.Fragment;
-import androidx.recyclerview.widget.LinearLayoutManager;
-import androidx.recyclerview.widget.RecyclerView;
 
 import com.joom.paranoid.Obfuscate;
 
-import java.util.ArrayList;
-import java.util.List;
-
-import ro.alynsampmobile.launcher.MainActivity;
+import ro.alynsampmobile.launcher.BuildConfig;
 import ro.alynsampmobile.launcher.R;
-import ro.alynsampmobile.launcher.WebViewTestActivity;
 import ro.alynsampmobile.launcher.databinding.FragmentInformationPageBinding;
-import ro.alynsampmobile.launcher.ui.adapter.PreviewAdapter;
 import ro.alynsampmobile.launcher.utils.Utils;
 
 @Obfuscate
 public class InformationPageFragment extends Fragment {
     private FragmentInformationPageBinding binding;
-    private RecyclerView recyclerView;
-    private PreviewAdapter adapter;
-    private List<PreviewAdapter.PreviewItem> itemList = new ArrayList<>();
 
     @Override
     public View onCreateView(LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
         binding = FragmentInformationPageBinding.inflate(inflater, container, false);
-        View view = binding.getRoot();
 
-        ImageView discord = binding.iconDiscord;
-        ImageView website = binding.iconWebsite;
-        ImageView github = binding.iconGithub;
-        ImageView changelogs = binding.iconChangelogs;
+        TextView version = binding.appVersion;
+        if (version != null) {
+            version.setText("v" + BuildConfig.VERSION_NAME);
+        }
 
-        discord.setOnClickListener(v -> openUrl(Utils.discord));
-        website.setOnClickListener(v -> openUrl(Utils.web));
-        github.setOnClickListener(v -> openUrl(Utils.github));
-        changelogs.setOnClickListener(v -> new AlertDialog.Builder(requireActivity()).setTitle("Changelog:").setMessage(Utils.getChangelog()).setPositiveButton("OK", (dialog, which) -> dialog.dismiss()).show());
-
-        binding.btnWebTest.setOnClickListener(v ->
-                ((MainActivity) requireActivity()).showWebTestOverlay());
-
-        // Long-press: isolated fullscreen harness (same page, separate activity).
-        binding.btnWebTest.setOnLongClickListener(v -> {
-            startActivity(new Intent(requireContext(), WebViewTestActivity.class));
-            return true;
-        });
-
-        recyclerView = view.findViewById(R.id.recyclerView);
-        recyclerView.setLayoutManager(new LinearLayoutManager(getContext(), LinearLayoutManager.HORIZONTAL, false));
-        recyclerView.setHasFixedSize(true);
-
-        Utils.fetchPreviews(new Utils.PreviewCallback() {
-            @Override
-            public void onSuccess(List<PreviewAdapter.PreviewItem> previews) {
-                itemList = previews;
-                adapter = new PreviewAdapter(itemList);
-                recyclerView.setAdapter(adapter);
-            }
-
-            @Override
-            public void onError(Exception e) {
-                e.printStackTrace();
+        // Quick actions: jump straight to the Play / Settings tabs.
+        binding.quickPlay.setOnClickListener(v -> {
+            View playTab = requireActivity().findViewById(R.id.playLayout);
+            if (playTab != null) {
+                playTab.performClick();
             }
         });
 
-        return view;
+        binding.quickSettings.setOnClickListener(v -> {
+            View settingsTab = requireActivity().findViewById(R.id.settingsLayout);
+            if (settingsTab != null) {
+                settingsTab.performClick();
+            }
+        });
+
+        binding.discordCard.setOnClickListener(v -> openUrl(Utils.discord));
+        binding.iconDiscord.setOnClickListener(v -> openUrl(Utils.discord));
+
+        View.OnClickListener showChangelog = v ->
+                new AlertDialog.Builder(requireActivity())
+                        .setTitle("Changelog:")
+                        .setMessage(Utils.getChangelog())
+                        .setPositiveButton("OK", (dialog, which) -> dialog.dismiss())
+                        .show();
+        binding.changelogCard.setOnClickListener(showChangelog);
+        binding.iconChangelogs.setOnClickListener(showChangelog);
+
+        return binding.getRoot();
     }
 
     private void openUrl(String url) {

@@ -1,5 +1,7 @@
 package ro.alynsampmobile.launcher.ui.fragment;
 
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
@@ -39,6 +41,9 @@ public class SupportPageFragment extends Fragment {
         EditText searchEditText = rootView.findViewById(R.id.faqsearch);
         RecyclerView faqRecyclerView = rootView.findViewById(R.id.faqView);
         faqRecyclerView.setLayoutManager(new LinearLayoutManager(getContext()));
+
+        rootView.findViewById(R.id.discordText).setOnClickListener(v ->
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(Utils.discord))));
 
         faqAdapter = new FAQAdapter();
         faqRecyclerView.setAdapter(faqAdapter);

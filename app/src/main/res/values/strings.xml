@@ -1,6 +1,5 @@
 <resources>
-    <string name="app_name">Alyn SA-MP Mobile</string>
-    <string name="webview_test">Test WebView (no server)</string>
+    <string name="app_name">RawSide client</string>
 
     <string name="hello_blank_fragment">Hello blank fragment</string>
     <string name="camera">123</string>
@@ -9,16 +8,13 @@
     <string name="settings">Settings</string>
     <string name="support">Support</string>
     <string name="home">Home</string>
-    <string name="alyn_sa_mp">Alyn SA-MP</string>
-    <string name="mobile">Mobile</string>
+    <string name="alyn_sa_mp">RawSide client</string>
+    <string name="mobile">SA-MP Mobile</string>
     <string name="add_server">Add Server</string>
     <string name="host_port">HOST:PORT</string>
     <string name="ic_round">ic round</string>
     <string name="changes">Changes</string>
     <string name="discord">Discord</string>
-    <string name="website">Website</string>
-    <string name="github">GitHub</string>
-    <string name="preview">Preview</string>
     <string name="search">Search...</string>
     <string name="todo">TODO</string>
     <string name="sa_mp_version">SA-MP Version</string>
@@ -73,4 +69,14 @@
     <string name="render_scale">Render Scale</string>
     <string name="graphics_mode">Graphics Mode</string>
     <string name="fps_limit">FPS Limit</string>
+    <string name="copyright">Copyright © Alyn_SAMPMOBILE</string>
+    <string name="section_game">GAME</string>
+    <string name="section_chat">CHAT</string>
+    <string name="section_advanced">ADVANCED</string>
+    <string name="version">v1.0</string>
+    <string name="play_now">Play now</string>
+    <string name="your_favorite_servers">Your favorite servers</string>
+    <string name="play_subtitle">Pick a server and jump in</string>
+    <string name="settings_subtitle">Tune the game to your device</string>
+    <string name="support_subtitle">FAQ &amp; community help</string>
 </resources>

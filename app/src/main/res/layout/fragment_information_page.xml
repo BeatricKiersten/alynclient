@@ -1,198 +1,311 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:layout_marginTop="@dimen/_20sdp"
-    android:background="#121212"
-    android:orientation="vertical"
-    android:padding="@dimen/_16sdp">
-
-    <ImageView
-        android:id="@+id/logo"
-        android:layout_width="wrap_content"
-        android:layout_height="@dimen/_80sdp"
-        android:layout_gravity="center"
-        android:contentDescription="@string/alyn_sa_mp"
-        android:src="@drawable/samp_logo" />
+    android:background="@color/home"
+    android:fillViewport="true"
+    android:scrollbars="none">
 
     <LinearLayout
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="center"
-        android:layout_marginTop="@dimen/_16sdp"
-        android:orientation="vertical">
-
-        <TextView
-            android:id="@+id/appNameLine1"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center"
-            android:fontFamily="@font/montserrat_bold"
-            android:text="@string/alyn_sa_mp"
-            android:textColor="#FFFFFF"
-            android:textSize="@dimen/_15ssp" />
-
-        <TextView
-            android:id="@+id/appNameLine2"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center"
-            android:fontFamily="@font/montserrat"
-            android:text="@string/mobile"
-            android:textColor="#a1a2a7"
-            android:textSize="@dimen/_10ssp"
-            android:textStyle="bold" />
-    </LinearLayout>
-
-    <LinearLayout
-        android:id="@+id/iconRow"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="@dimen/_15sdp"
-        android:gravity="center"
-        android:orientation="horizontal">
+        android:orientation="vertical"
+        android:paddingHorizontal="@dimen/_14sdp"
+        android:paddingTop="@dimen/_18sdp"
+        android:paddingBottom="@dimen/_18sdp">
+
+        <!-- ============ HERO ============ -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/gradient_purple"
+            android:elevation="@dimen/_3sdp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:padding="@dimen/_18sdp">
+
+            <ImageView
+                android:id="@+id/logo"
+                android:layout_width="@dimen/_54sdp"
+                android:layout_height="@dimen/_54sdp"
+                android:contentDescription="@string/alyn_sa_mp"
+                android:src="@drawable/samp_logo" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/_14sdp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/appNameLine1"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/montserrat_bold"
+                    android:text="@string/alyn_sa_mp"
+                    android:textColor="@color/white"
+                    android:textSize="@dimen/_17ssp" />
+
+                <TextView
+                    android:id="@+id/appNameLine2"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/montserrat"
+                    android:text="@string/mobile"
+                    android:textColor="#E6DEFF"
+                    android:textSize="@dimen/_10ssp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/appVersion"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/_7sdp"
+                    android:background="@drawable/chip_purple"
+                    android:fontFamily="@font/montserrat_bold"
+                    android:paddingHorizontal="@dimen/_8sdp"
+                    android:paddingVertical="@dimen/_3sdp"
+                    android:text="@string/version"
+                    android:textColor="@color/white"
+                    android:textSize="@dimen/_8ssp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- ============ QUICK ACTIONS ============ -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/_12sdp"
+            android:baselineAligned="false"
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/quickPlay"
+                style="@style/Widget.Material3.Button"
+                android:layout_width="0dp"
+                android:layout_height="@dimen/_44sdp"
+                android:layout_weight="1"
+                android:backgroundTint="@color/colorPrimary"
+                android:fontFamily="@font/montserrat_bold"
+                android:text="@string/play_now"
+                android:textAllCaps="false"
+                android:textColor="@color/white"
+                android:textSize="@dimen/_11ssp"
+                app:cornerRadius="@dimen/_12sdp"
+                app:icon="@drawable/ic_play"
+                app:iconGravity="textStart"
+                app:iconTint="@color/white" />
+
+            <Space
+                android:layout_width="@dimen/_10sdp"
+                android:layout_height="1dp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/quickSettings"
+                style="?attr/materialButtonOutlinedStyle"
+                android:layout_width="0dp"
+                android:layout_height="@dimen/_44sdp"
+                android:layout_weight="1"
+                android:fontFamily="@font/montserrat_bold"
+                android:text="@string/settings"
+                android:textAllCaps="false"
+                android:textColor="@color/white"
+                android:textSize="@dimen/_11ssp"
+                app:cornerRadius="@dimen/_12sdp"
+                app:icon="@drawable/ic_settings"
+                app:iconGravity="textStart"
+                app:iconTint="@color/colorPrimary" />
+        </LinearLayout>
+
+        <!-- ============ FEATURES ============ -->
+        <TextView
+            style="@style/HomeSection"
+            android:text="FEATURES" />
 
         <LinearLayout
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginEnd="@dimen/_5sdp"
-            android:gravity="center"
-            android:orientation="vertical"
-            tools:ignore="UseCompoundDrawables">
+            android:baselineAligned="false"
+            android:orientation="horizontal">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:background="@drawable/card_dark"
+                android:orientation="vertical"
+                android:padding="@dimen/_12sdp">
+
+                <ImageView
+                    android:layout_width="@dimen/_28sdp"
+                    android:layout_height="@dimen/_28sdp"
+                    android:background="@drawable/icon_tile_purple"
+                    android:contentDescription="@string/todo"
+                    android:padding="@dimen/_6sdp"
+                    android:src="@drawable/ic_star"
+                    app:tint="@color/colorPrimary" />
+
+                <TextView
+                    style="@style/FeatureTitle"
+                    android:text="Performance" />
+
+                <TextView
+                    style="@style/FeatureCaption"
+                    android:text="Potato &amp; Max modes" />
+            </LinearLayout>
+
+            <Space
+                android:layout_width="@dimen/_10sdp"
+                android:layout_height="1dp" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:background="@drawable/card_dark"
+                android:orientation="vertical"
+                android:padding="@dimen/_12sdp">
+
+                <ImageView
+                    android:layout_width="@dimen/_28sdp"
+                    android:layout_height="@dimen/_28sdp"
+                    android:background="@drawable/icon_tile_purple"
+                    android:contentDescription="@string/todo"
+                    android:padding="@dimen/_6sdp"
+                    android:src="@drawable/ic_settings"
+                    app:tint="@color/colorPrimary" />
+
+                <TextView
+                    style="@style/FeatureTitle"
+                    android:text="Render scale" />
+
+                <TextView
+                    style="@style/FeatureCaption"
+                    android:text="50% – 100%" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/_10sdp"
+            android:baselineAligned="false"
+            android:orientation="horizontal">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:background="@drawable/card_dark"
+                android:orientation="vertical"
+                android:padding="@dimen/_12sdp">
+
+                <ImageView
+                    android:layout_width="@dimen/_28sdp"
+                    android:layout_height="@dimen/_28sdp"
+                    android:background="@drawable/icon_tile_purple"
+                    android:contentDescription="@string/todo"
+                    android:padding="@dimen/_6sdp"
+                    android:src="@drawable/ic_voice"
+                    app:tint="@color/colorPrimary" />
+
+                <TextView
+                    style="@style/FeatureTitle"
+                    android:text="@string/voice_chat" />
+
+                <TextView
+                    style="@style/FeatureCaption"
+                    android:text="Talk with friends" />
+            </LinearLayout>
+
+            <Space
+                android:layout_width="@dimen/_10sdp"
+                android:layout_height="1dp" />
+
+            <LinearLayout
+                android:id="@+id/changelogCard"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:background="@drawable/card_dark"
+                android:clickable="true"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackground"
+                android:orientation="vertical"
+                android:padding="@dimen/_12sdp">
+
+                <ImageView
+                    android:id="@+id/icon_changelogs"
+                    android:layout_width="@dimen/_28sdp"
+                    android:layout_height="@dimen/_28sdp"
+                    android:background="@drawable/icon_tile_purple"
+                    android:contentDescription="@string/changes"
+                    android:padding="@dimen/_6sdp"
+                    android:src="@drawable/ic_changelogs"
+                    app:tint="@color/colorPrimary" />
+
+                <TextView
+                    style="@style/FeatureTitle"
+                    android:text="What's new" />
+
+                <TextView
+                    style="@style/FeatureCaption"
+                    android:text="Changelog &amp; updates" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- ============ COMMUNITY ============ -->
+        <TextView
+            style="@style/HomeSection"
+            android:text="COMMUNITY" />
+
+        <LinearLayout
+            android:id="@+id/discordCard"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/card_dark"
+            android:clickable="true"
+            android:focusable="true"
+            android:foreground="?attr/selectableItemBackground"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:padding="@dimen/_14sdp">
 
             <ImageView
                 android:id="@+id/icon_discord"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:background="@drawable/circle_background"
+                android:layout_width="@dimen/_34sdp"
+                android:layout_height="@dimen/_34sdp"
+                android:background="@drawable/icon_tile_purple"
                 android:contentDescription="@string/discord"
-                android:padding="@dimen/_10sdp"
+                android:padding="@dimen/_7sdp"
                 android:src="@drawable/ic_discord"
-                app:tint="@color/colorPrimaryDark" />
+                app:tint="@color/colorPrimary" />
 
-            <TextView
-                android:layout_width="wrap_content"
+            <LinearLayout
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:gravity="center"
-                android:padding="@dimen/_5sdp"
-                android:text="@string/discord"
-                android:textColor="#FFFFFF"
-                android:textSize="@dimen/_11ssp" />
-        </LinearLayout>
+                android:layout_marginStart="@dimen/_12sdp"
+                android:layout_weight="1"
+                android:orientation="vertical">
 
-        <LinearLayout
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginEnd="@dimen/_5sdp"
-            android:gravity="center"
+                <TextView
+                    style="@style/FeatureTitle"
+                    android:text="Join our Discord" />
 
-            android:orientation="vertical"
-            tools:ignore="UseCompoundDrawables">
+                <TextView
+                    style="@style/FeatureCaption"
+                    android:text="News, support and events" />
+            </LinearLayout>
 
             <ImageView
-                android:id="@+id/icon_website"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:background="@drawable/circle_background"
-                android:contentDescription="@string/website"
-                android:padding="@dimen/_10sdp"
-                android:src="@drawable/ic_website"
-                app:tint="@color/colorPrimaryDark" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:gravity="center"
-                android:padding="@dimen/_5sdp"
-                android:text="@string/website"
-                android:textColor="#FFFFFF"
-                android:textSize="@dimen/_11ssp" />
+                android:layout_width="@dimen/_18sdp"
+                android:layout_height="@dimen/_18sdp"
+                android:contentDescription="@string/discord"
+                android:src="@drawable/ic_darrow"
+                app:tint="@color/colorPrimary" />
         </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginEnd="@dimen/_5sdp"
-            android:gravity="center"
-
-            android:orientation="vertical"
-            tools:ignore="UseCompoundDrawables">
-
-            <ImageView
-                android:id="@+id/icon_github"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:background="@drawable/circle_background"
-                android:contentDescription="@string/github"
-                android:padding="@dimen/_10sdp"
-                android:src="@drawable/ic_github"
-                app:tint="@color/colorPrimaryDark" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:gravity="center"
-                android:padding="@dimen/_5sdp"
-                android:text="@string/github"
-                android:textColor="#FFFFFF"
-                android:textSize="@dimen/_11ssp" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:gravity="center"
-            android:orientation="vertical"
-            tools:ignore="UseCompoundDrawables">
-
-            <ImageView
-                android:id="@+id/icon_changelogs"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:background="@drawable/circle_background"
-                android:contentDescription="@string/changes"
-                android:padding="@dimen/_10sdp"
-                android:src="@drawable/ic_changelogs"
-                app:tint="@color/colorPrimaryDark" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:gravity="center"
-                android:padding="@dimen/_5sdp"
-                android:text="@string/changes"
-                android:textColor="#FFFFFF"
-                android:textSize="@dimen/_11ssp" />
-        </LinearLayout>
-
     </LinearLayout>
-
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/btnWebTest"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:text="@string/webview_test"
-        android:textAllCaps="false" />
-
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="@dimen/_15sdp"
-        android:text="@string/preview"
-        android:textColor="#FFFFFF"
-        android:textSize="@dimen/_15ssp"
-        android:textStyle="bold" />
-
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/recyclerView"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:layout_marginTop="@dimen/_5sdp"
-        android:clipChildren="false"
-        android:clipToPadding="false"
-        android:overScrollMode="never" />
-
-</LinearLayout>
+</ScrollView>

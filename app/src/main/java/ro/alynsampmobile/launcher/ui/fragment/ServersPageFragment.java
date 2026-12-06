@@ -1,141 +1,162 @@
 package ro.alynsampmobile.launcher.ui.fragment;
 
 import android.content.Context;
-import android.content.Intent;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.inputmethod.EditorInfo;
+import android.widget.Toast;
 
-import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
 import androidx.fragment.app.Fragment;
-import androidx.fragment.app.FragmentManager;
 import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.textfield.TextInputEditText;
 import com.joom.paranoid.Obfuscate;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import ro.alynsampmobile.launcher.R;
-import ro.alynsampmobile.launcher.databinding.FragmentServersPageBinding;
-import ro.alynsampmobile.launcher.ui.adapter.ServerPickerAdapter;
+import ro.alynsampmobile.launcher.ui.adapter.ServerAdapter;
+import ro.alynsampmobile.launcher.utils.ServerModel;
+import ro.alynsampmobile.launcher.utils.Utils;
 
 @Obfuscate
 public class ServersPageFragment extends Fragment {
-
-    private FragmentServersPageBinding binding;
-    private ServerPickerAdapter menuAdapter;
-    private List<ServerPickerAdapter.DataClass> menuList;
-    private long lastClickTime = 0;
-    private static final long CLICK_DELAY = 500;
-
-    private final FragmentManager.OnBackStackChangedListener backStackListener = () -> {
-        if (isAdded() && getParentFragmentManager().getBackStackEntryCount() == 0) {
-            showMenuOptions();
-        }
-    };
+    private ServerAdapter serverAdapter;
+    private List<ServerModel> serverModel;
+    private SwipeRefreshLayout swipeRefreshLayout;
 
     @Override
     public View onCreateView(LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
-        binding = FragmentServersPageBinding.inflate(inflater, container, false);
-        return binding.getRoot();
-    }
+        View view = inflater.inflate(R.layout.layout_servers, container, false);
 
-    @Override
-    public void onViewCreated(@NonNull View view, Bundle savedInstanceState) {
-        super.onViewCreated(view, savedInstanceState);
+        serverModel = new ArrayList<>();
 
-        binding.serversView.setLayoutManager(new LinearLayoutManager(getContext()));
-        binding.serversView.setHasFixedSize(true);
+        RecyclerView recyclerView = view.findViewById(R.id.servers_list);
+        recyclerView.setLayoutManager(new LinearLayoutManager(view.getContext()));
+        recyclerView.setHasFixedSize(true);
 
-        menuList = getMenuList();
-        menuAdapter = getMenuAdapter();
-        binding.serversView.setAdapter(menuAdapter);
+        serverAdapter = new ServerAdapter(getActivity(), serverModel, false);
+        // RawSide is always the first entry on the Play page.
+        serverAdapter.pinnedServer = new ServerModel(
+                "RawSide", Utils.RAWSIDE_HOST, Utils.RAWSIDE_PORT,
+                "0", "RawSide client", "0", "0", "English");
+        recyclerView.setAdapter(serverAdapter);
+
+        TextInputEditText searchEditText = view.findViewById(R.id.search_edit_text);
+
+        searchEditText.setOnEditorActionListener((v, actionId, event) -> {
+            if (actionId == EditorInfo.IME_ACTION_SEARCH) {
+                performSearch(Objects.requireNonNull(searchEditText.getText()).toString());
+                return true;
+            }
+            return false;
+        });
+
+        swipeRefreshLayout = view.findViewById(R.id.refresh);
+        swipeRefreshLayout.setOnRefreshListener(this::refreshServers);
+
+        MaterialButton add_server = view.findViewById(R.id.add_server);
+        add_server.setOnClickListener(view1 -> {
+            View v = inflater.inflate(R.layout.layout_server_add, null);
+
+            AlertDialog.Builder dialogBuilder = new AlertDialog.Builder(requireActivity()).setView(v);
+            AlertDialog dialog = dialogBuilder.create();
+
+            TextInputEditText address = v.findViewById(R.id.address_input_text);
+            MaterialButton add_server2 = v.findViewById(R.id.add_server);
+
+            address.setOnEditorActionListener((textView, i, keyEvent) -> i == EditorInfo.IME_ACTION_DONE || i == EditorInfo.IME_ACTION_NEXT || i == EditorInfo.IME_ACTION_UNSPECIFIED);
+
+            add_server2.setOnClickListener(view2 -> {
+                // replace \n from the address
+                address.setText(Objects.requireNonNull(address.getText()).toString().replace("\n", ""));
+
+                Pattern pattern = Pattern.compile("^(((?!-)[A-Za-z0-9-]{1,63}(?<!-)\\.)+[A-Za-z]{2,6}|localhost|(([0-9]{1,3}\\.){3})[0-9]{1,3}):[0-9]{1,5}$");
+                Pattern pattern2 = Pattern.compile("^(((?!-)[A-Za-z0-9-]{1,63}(?<!-)\\.)+[A-Za-z]{2,6}|localhost|(([0-9]{1,3}\\.){3})[0-9]{1,3})$");
+
+                Matcher matcher = pattern.matcher(Objects.requireNonNull(address.getText()).toString());
+                Matcher matcher2 = pattern2.matcher(address.getText().toString());
+
+                if (matcher.find() || matcher2.find()) {
+                    if (!address.getText().toString().contains(":")) {
+                        address.setText(address.getText().toString() + ":7777");
+                    }
+                    try {
+                        if (Utils.addServerToFavorites(getActivity(), address.getText().toString())) {
+                            Toast.makeText(getActivity(), "Successfully added server to favorites.", Toast.LENGTH_LONG).show();
+                            dialog.dismiss();
+                            refreshServers();
+                        } else {
+                            Toast.makeText(getActivity(), "Server is already in favorites list.", Toast.LENGTH_LONG).show();
+                        }
+                    } catch (Exception e) {
+                        e.printStackTrace();
+                    }
+                } else {
+                    Toast.makeText(getActivity(), "Invalid host. (Use format HOST:PORT or HOST)", Toast.LENGTH_LONG).show();
+                }
+            });
+
+            dialog.show();
+        });
 
         requireActivity().getSharedPreferences("samp_settings", Context.MODE_PRIVATE).edit().putBoolean("offline_mode", false).apply();
+
+        refreshServers();
+
+        return view;
     }
 
-    @Override
-    public void onStart() {
-        super.onStart();
-        if (isAdded()) {
-            getParentFragmentManager().addOnBackStackChangedListener(backStackListener);
+    private void performSearch(String query) {
+        List<ServerModel> model = new ArrayList<>();
+
+        // RawSide always stays on top, even when filtering.
+        if (serverAdapter.pinnedServer != null) {
+            model.add(serverAdapter.pinnedServer);
         }
+
+        if (!query.isEmpty()) {
+            query = query.toLowerCase();
+
+            // search by host or hostname
+            for (ServerModel server : serverModel) {
+                if (serverAdapter.pinnedServer != null && server.server_host.equals(serverAdapter.pinnedServer.server_host)) {
+                    continue;
+                }
+
+                if (server.server_host.toLowerCase().contains(query) || server.server_name.toLowerCase().contains(query)) {
+                    model.add(server);
+                }
+            }
+        } else {
+            for (ServerModel server : serverModel) {
+                if (serverAdapter.pinnedServer != null && server.server_host.equals(serverAdapter.pinnedServer.server_host)) {
+                    continue;
+                }
+
+                model.add(server);
+            }
+        }
+
+        serverAdapter.serverModel = model;
+        serverAdapter.notifyDataSetChanged();
     }
 
-    @Override
-    public void onStop() {
-        super.onStop();
-        if (isAdded()) {
-            getParentFragmentManager().removeOnBackStackChangedListener(backStackListener);
-        }
-    }
-
-    private List<ServerPickerAdapter.DataClass> getMenuList() {
-        if (menuList == null) {
-            menuList = new ArrayList<>();
-            menuList.add(new ServerPickerAdapter.DataClass(getString(R.string.partners_servers), R.drawable.partners));
-            menuList.add(new ServerPickerAdapter.DataClass(getString(R.string.favorite_servers), R.drawable.favorite));
-            menuList.add(new ServerPickerAdapter.DataClass(getString(R.string.offline_mode), R.drawable.offline));
-        }
-        return menuList;
-    }
-
-    private ServerPickerAdapter getMenuAdapter() {
-        if (menuAdapter == null) {
-            menuAdapter = new ServerPickerAdapter(getMenuList(), this::handleMenuClick);
-        }
-        return menuAdapter;
-    }
-
-    private void handleMenuClick(String title) {
-        if (System.currentTimeMillis() - lastClickTime < CLICK_DELAY) {
-            return;
-        }
-        lastClickTime = System.currentTimeMillis();
-
-        Fragment selectedFragment = null;
-
-        if (title.equals(getString(R.string.partners_servers))) {
-            selectedFragment = new HostedServersFragment();
-        } else if (title.equals(getString(R.string.favorite_servers))) {
-            selectedFragment = new FavoriteServersFragment();
-        } else if (title.equals(getString(R.string.offline_mode))) {
-            AlertDialog alertDialog = new AlertDialog.Builder(getContext())
-                    .setTitle(R.string.offline_mode)
-                    .setMessage("Are you sure you want to start the game in offline mode?")
-                    .setPositiveButton("Yes", (dialog, which) -> {
-                        requireActivity().getSharedPreferences("samp_settings", Context.MODE_PRIVATE).edit().putBoolean("offline_mode", true).apply();
-                        // start game
-                        try {
-                            Intent intent = new Intent(requireActivity(), ro.alynsampmobile.game.SAMP.class);
-                            intent.putExtra("extra_check", "alynsampmobile1337");
-                            requireActivity().startActivity(intent);
-                        } catch (Exception e) {
-                            e.printStackTrace();
-                        }
-                    })
-                    .setNegativeButton("No", null)
-                    .create();
-            alertDialog.show();
-        }
-
-        if (selectedFragment != null && !selectedFragment.getClass().equals(getChildFragmentManager().findFragmentById(R.id.fragment_container))) {
-            binding.serversView.setVisibility(View.GONE);
-
-            getParentFragmentManager()
-                    .beginTransaction()
-                    .replace(R.id.fragment_container, selectedFragment)
-                    .setReorderingAllowed(true)
-                    .addToBackStack(null)
-                    .commit();
-        }
-    }
-
-    private void showMenuOptions() {
-        binding.serversView.setVisibility(View.VISIBLE);
-        binding.serversView.setAdapter(getMenuAdapter());
+    public void refreshServers() {
+        swipeRefreshLayout.setRefreshing(true);
+        serverModel = new ArrayList<>();
+        serverAdapter.serverModel = serverModel;
+        serverAdapter.refreshServers();
+        swipeRefreshLayout.setRefreshing(false);
     }
 }

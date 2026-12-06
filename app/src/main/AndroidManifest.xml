@@ -79,12 +79,6 @@
             android:screenOrientation="portrait" />
 
         <activity
-            android:name="ro.alynsampmobile.launcher.WebViewTestActivity"
-            android:exported="false"
-            android:screenOrientation="portrait"
-            android:theme="@style/Theme.Launcher" />
-
-        <activity
             android:name="ro.alynsampmobile.launcher.SplashActivity"
             android:exported="true"
             android:screenOrientation="portrait">
