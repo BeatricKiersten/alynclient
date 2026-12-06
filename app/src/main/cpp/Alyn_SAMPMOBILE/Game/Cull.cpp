@@ -7,7 +7,6 @@
 #include <cfloat>
 #include <cmath>
 
-extern Game* pGame;
 extern NetGame* pNetGame;
 
 namespace {
@@ -47,6 +46,17 @@ namespace {
 	{
 		return value * value;
 	}
+
+	sa::CCamera* theCamera()
+	{
+		// Resolve lazily and cache once the symbol table is ready. Never
+		// dereference the symbol before that.
+		static sa::CCamera* camera = nullptr;
+		if (!camera && g_saSym) {
+			camera = g_saSym->GetSymbol<sa::CCamera*>("TheCamera");
+		}
+		return camera;
+	}
 }
 
 void Cull::Update()
@@ -62,23 +72,30 @@ void Cull::Update()
 		}
 	}
 
+	// Resolve the reference position without ever calling Game::FindPlayerPed().
+	// That helper lazily constructs a CPlayerPed, whose constructor calls into
+	// the scripting VM; doing that during early startup (before the game and
+	// scripting are initialized) crashes. GamePool_FindPlayerPed() only reads
+	// the real ped from CWorld::Players and returns null while it does not exist.
+	bool haveRef = false;
+
 	if (useCamera) {
-		sa::CCamera& camera = sa::getTheCamera();
-		g_refPos = camera.m_mCameraMatrix.m_pos;
-	}
-	else if (pGame) {
-		CPlayerPed* pLocalPlayerPed = pGame->FindPlayerPed();
-		if (pLocalPlayerPed && pLocalPlayerPed->m_entity && !IsEntityPlaceable(pLocalPlayerPed->m_entity)) {
-			g_refPos = pLocalPlayerPed->m_entity->GetPosition();
+		sa::CCamera* camera = theCamera();
+		if (camera) {
+			g_refPos = camera->m_mCameraMatrix.m_pos;
+			haveRef = true;
 		}
-		else {
-			sa::CCamera& camera = sa::getTheCamera();
-			g_refPos = camera.m_mCameraMatrix.m_pos;
+	}
+	else {
+		sa::CPed* pLocalPed = GamePool_FindPlayerPed();
+		if (pLocalPed && !IsEntityPlaceable(pLocalPed)) {
+			g_refPos = pLocalPed->GetPosition();
+			haveRef = true;
 		}
 	}
 
 	float farClip = currentFarClip();
-	if (farClip <= 0.0f) {
+	if (!haveRef || farClip <= 0.0f) {
 		// Renderer not ready yet: keep culling disabled instead of deleting the
 		// whole world at startup.
 		g_objectRenderSq = FLT_MAX;
