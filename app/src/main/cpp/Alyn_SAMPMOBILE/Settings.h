@@ -39,6 +39,7 @@ public:
 	static int fpslimit() { return m_fpslimit; }
 	static int graphicsmode() { return m_graphicsmode; }
 	static bool potato() { return m_graphicsmode == 1; }
+	static bool maxmode() { return m_graphicsmode == 2; }
 	static int chatstrings() { return m_chatstrings; }
 	static float fontsize() { return m_fontsize; }
 	static ImVec2 chatpos() { return m_chatpos; }

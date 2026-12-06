@@ -294,7 +294,7 @@
                     </com.google.android.material.textfield.TextInputLayout>
                 </RelativeLayout>
 
-                <!-- Graphics Mode (Full / Potato) -->
+                <!-- Graphics Mode (Full / Potato / Max) -->
                 <RelativeLayout
                     android:layout_width="match_parent"
                     android:layout_height="@dimen/_50sdp"

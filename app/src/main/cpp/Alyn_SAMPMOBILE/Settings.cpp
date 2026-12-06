@@ -71,13 +71,14 @@ void Settings::initialize()
 	m_displayfps = settings_json["client"]["settings"]["display_fps"].GetBool();
 	m_fpslimit = settings_json["client"]["settings"]["fps_limit"].GetInt();
 
-	// graphics_mode may be missing on older settings.json files (0 = Full, 1 = Potato)
+	// graphics_mode may be missing on older settings.json files
+	// (0 = Full, 1 = Potato, 2 = Max)
 	{
 		const rapidjson::Value& settingsNode = settings_json["client"]["settings"];
 		m_graphicsmode = (settingsNode.HasMember("graphics_mode") && settingsNode["graphics_mode"].IsInt())
 			? settingsNode["graphics_mode"].GetInt()
 			: 0;
-		if (m_graphicsmode != 0 && m_graphicsmode != 1) {
+		if (m_graphicsmode < 0 || m_graphicsmode > 2) {
 			m_graphicsmode = 0;
 		}
 	}

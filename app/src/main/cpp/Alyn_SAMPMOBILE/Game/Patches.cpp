@@ -138,9 +138,13 @@ void Patches::apply()
 	// RwCameraEndUpdate (for Idle hook)
 	Memory::nop(g_saSym->Abs<uintptr_t>(addr::RwCameraEndUpdate_patch), 2);
 
-	// Potato graphics mode: heavy effects off + aggressive culling
+	// Graphics modes: Potato = heavy effects off + aggressive culling,
+	// Max = raised draw distance + higher detail near the player.
 	if (Settings::potato()) {
 		applyPotato();
+	}
+	else if (Settings::maxmode()) {
+		applyMax();
 	}
 
 	if (Client::offlineMode()) {
@@ -439,6 +443,112 @@ void Patches::applyPotatoRuntime()
 		if (refs.vis_cullBigCompsDist && *refs.vis_cullBigCompsDist > 0.5f) *refs.vis_cullBigCompsDist *= 0.5f;
 
 		spdlog::info("Potato: visibility distances scaled.");
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Max graphics mode (2x draw distance + high detail near the player)
+// ---------------------------------------------------------------------------
+
+void Patches::applyMax()
+{
+	spdlog::info("Applying Max graphics mode patches...");
+
+	// Max keeps every effect enabled. The draw distance and near-detail
+	// distances are enforced at runtime in applyMaxRuntime() because the engine
+	// recalculates them from the in-game video settings.
+
+	spdlog::info("Max graphics mode patches applied.");
+}
+
+void Patches::applyMaxRuntime()
+{
+	PotatoRefs& refs = potatoRefs();
+
+	// Double the draw distance that the game itself selected. The base is
+	// tracked from CDraw::ms_fFarClipZ (the value the engine derives the real
+	// far clip from) so enforcing it every frame never compounds: if the engine
+	// keeps our value we leave the base alone, and if the engine resets it (or
+	// the player changes the video setting) we pick the new base up.
+	static float s_baseFarClip = 0.0f;
+	static float s_lastApplied = -1.0f;
+
+	float baseCandidate = 0.0f;
+
+	if (refs.farClipZ) {
+		baseCandidate = *refs.farClipZ;
+	}
+
+	if (baseCandidate < 40.0f || baseCandidate > 1000.0f) {
+		// Fallback while the Z value is not initialized yet.
+		if (refs.farClipPlane && s_baseFarClip <= 0.0f) {
+			baseCandidate = *refs.farClipPlane;
+		}
+		else {
+			baseCandidate = 0.0f;
+		}
+	}
+
+	if (baseCandidate >= 40.0f && baseCandidate <= 1000.0f) {
+		float diff = baseCandidate - s_lastApplied;
+		if (diff < 0.0f) {
+			diff = -diff;
+		}
+
+		if (s_lastApplied < 0.0f || diff > 0.5f) {
+			s_baseFarClip = baseCandidate;
+		}
+	}
+
+	if (s_baseFarClip > 0.0f) {
+		float target = s_baseFarClip * 2.0f;
+		if (target > 2000.0f) {
+			target = 2000.0f;
+		}
+
+		if (refs.farClipPlane) {
+			*refs.farClipPlane = target;
+		}
+		if (refs.farClipZ) {
+			*refs.farClipZ = target;
+		}
+
+		s_lastApplied = target;
+	}
+
+	// High-detail distances for what is close to the player: vehicles, peds and
+	// their components stay in their highest-detail LOD farther out. Scaled
+	// once, guarded so an uninitialized (zero) distance never stays zero.
+	static bool s_detailScaled = false;
+	if (!s_detailScaled) {
+		bool ready = (refs.vis_pedLodDist && *refs.vis_pedLodDist > 0.5f)
+				|| (refs.vis_vehicleLod0Dist && *refs.vis_vehicleLod0Dist > 0.5f);
+
+		if (ready) {
+			s_detailScaled = true;
+			const float k = 1.5f;
+
+			if (refs.vis_vehicleLod0RenderMultiPassDist && *refs.vis_vehicleLod0RenderMultiPassDist > 0.5f) *refs.vis_vehicleLod0RenderMultiPassDist *= k;
+			if (refs.vis_vehicleLod0Dist && *refs.vis_vehicleLod0Dist > 0.5f) *refs.vis_vehicleLod0Dist *= k;
+			if (refs.vis_vehicleLod1Dist && *refs.vis_vehicleLod1Dist > 0.5f) *refs.vis_vehicleLod1Dist *= k;
+			if (refs.vis_bigVehicleLod0Dist && *refs.vis_bigVehicleLod0Dist > 0.5f) *refs.vis_bigVehicleLod0Dist *= k;
+			if (refs.vis_pedLodDist && *refs.vis_pedLodDist > 0.5f) *refs.vis_pedLodDist *= k;
+			if (refs.vis_pedFadeDist && *refs.vis_pedFadeDist > 0.5f) *refs.vis_pedFadeDist *= k;
+			if (refs.vis_cullCompsDist && *refs.vis_cullCompsDist > 0.5f) *refs.vis_cullCompsDist *= k;
+			if (refs.vis_cullBigCompsDist && *refs.vis_cullBigCompsDist > 0.5f) *refs.vis_cullBigCompsDist *= k;
+
+			spdlog::info("Max: near-detail distances scaled (x{}).", k);
+		}
+	}
+}
+
+void Patches::applyGraphicsRuntime()
+{
+	if (Settings::potato()) {
+		applyPotatoRuntime();
+	}
+	else if (Settings::maxmode()) {
+		applyMaxRuntime();
 	}
 }
 

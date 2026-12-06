@@ -6,9 +6,10 @@
 // cost: entities that are outside the visible range but are still simulated by
 // the game world (and, for SA-MP objects, still submitted to CObject::Render).
 //
-// Thresholds are derived from the current CRenderer far clip so that the
-// world view distance is never changed. In Potato mode the object render
-// distance is tightened a bit further (opt-in performance mode).
+// Thresholds are derived from the current CRenderer far clip, so the helper
+// itself never changes the view distance: Full leaves the player's setting
+// alone, Max raises the far clip in Patches (2x) and these thresholds follow
+// it automatically, and Potato tightens the object render distance further.
 namespace Cull {
 	// Refresh the reference position and thresholds. Call once per game frame.
 	void Update();

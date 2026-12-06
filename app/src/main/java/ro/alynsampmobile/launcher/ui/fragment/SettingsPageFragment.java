@@ -40,9 +40,9 @@ public class SettingsPageFragment extends Fragment {
     private static final String[] RENDER_SCALE_LABELS = {
             "Very low (50%)", "Performance (66%)", "Balanced (75%)", "High (85%)", "Native (100%)"
     };
-    private static final int[] GRAPHICS_MODE_VALUES = {0, 1};
+    private static final int[] GRAPHICS_MODE_VALUES = {0, 1, 2};
     private static final String[] GRAPHICS_MODE_LABELS = {
-            "Full", "Potato (max FPS)"
+            "Full", "Potato (max FPS)", "Max (2x distance)"
     };
     private static final int[] FPS_LIMIT_VALUES = {30, 45, 60, 90, 120};
     private static final String[] FPS_LIMIT_LABELS = {
@@ -99,10 +99,13 @@ public class SettingsPageFragment extends Fragment {
 
         view.findViewById(R.id.graphicsmodeIcon).setOnClickListener(v ->
                 showOptionInfo("Graphics Mode",
-                        "Full keeps all game effects. Potato disables heavy effects (heat haze, radiosity, "
-                                + "particles, reflections, shadows, clouds, coronas) and uses aggressive object "
-                                + "culling with a much shorter draw distance for maximum FPS. Recommended together "
-                                + "with Render Scale 50%. Changes apply the next time you join a server."));
+                        "Full keeps all game effects and leaves the draw distance to the game's own video "
+                                + "settings, so you can change it freely in-game. Potato disables heavy effects "
+                                + "(heat haze, radiosity, particles, reflections, shadows, clouds, coronas) and uses "
+                                + "aggressive object culling with a much shorter draw distance for maximum FPS. "
+                                + "Max doubles the draw distance selected in the game's video settings and keeps "
+                                + "vehicles and peds near the player in higher detail; it is the heaviest option, so "
+                                + "use it with a fast device. Changes apply the next time you join a server."));
 
         view.findViewById(R.id.fpslimitIcon).setOnClickListener(v ->
                 showOptionInfo("FPS Limit",
@@ -402,7 +405,13 @@ public class SettingsPageFragment extends Fragment {
     }
 
     private String graphicsModeLabel(int mode) {
-        return mode == 1 ? GRAPHICS_MODE_LABELS[1] : GRAPHICS_MODE_LABELS[0];
+        for (int i = 0; i < GRAPHICS_MODE_VALUES.length; i++) {
+            if (GRAPHICS_MODE_VALUES[i] == mode) {
+                return GRAPHICS_MODE_LABELS[i];
+            }
+        }
+
+        return GRAPHICS_MODE_LABELS[0];
     }
 
     private String fpsLimitLabel(int fps) {
